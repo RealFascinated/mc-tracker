@@ -70,7 +70,6 @@ export function ServerIdentityHeader({
                 <ServerHostCopy
                   host={server.host}
                   port={server.port}
-                  showIcon
                   className="font-mono text-xs"
                 />
                 {asnName ? (

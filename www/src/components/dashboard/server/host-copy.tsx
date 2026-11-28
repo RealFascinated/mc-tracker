@@ -1,5 +1,4 @@
 import { useCallback } from "react";
-import { CopyIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { formatServerHost } from "@/lib/api/servers";
@@ -9,7 +8,6 @@ type ServerHostCopyProps = {
   host: string;
   port?: number | null;
   className?: string;
-  showIcon?: boolean;
 };
 
 async function copyText(text: string): Promise<boolean> {
@@ -25,7 +23,6 @@ export function ServerHostCopy({
   host,
   port,
   className,
-  showIcon = false,
 }: ServerHostCopyProps) {
   const address = formatServerHost(host, port);
 
@@ -56,9 +53,6 @@ export function ServerHostCopy({
       aria-label={`Copy server address ${address}`}
     >
       {address}
-      {showIcon ? (
-        <CopyIcon aria-hidden className="ml-1.5 inline size-3 align-[-1px]" />
-      ) : null}
     </button>
   );
 }
