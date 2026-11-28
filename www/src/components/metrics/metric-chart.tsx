@@ -416,7 +416,7 @@ function MetricChart({
         <div
           ref={annotationTooltipRef}
           className={cn(
-            "fixed z-[60] max-h-48 max-w-[18rem] -translate-x-1/2 -translate-y-1/2 overscroll-contain overflow-y-auto rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs font-medium leading-snug text-popover-foreground shadow-lg",
+            "fixed z-[60] max-h-48 w-max whitespace-nowrap -translate-x-1/2 -translate-y-1/2 overscroll-contain overflow-y-auto rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs font-medium leading-snug text-popover-foreground shadow-lg",
             annotationHover.annotations.length > 1 && "pointer-events-auto",
           )}
           style={{
