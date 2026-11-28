@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { AppBreadcrumbs } from "@/components/layout/app-breadcrumbs";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { CommandSearch } from "@/components/layout/command-search";
+import { NavbarDockProvider } from "@/components/layout/navbar-dock";
 import { ThemeSwitcher } from "@/components/site/theme-switcher";
 import { Separator } from "@/components/ui/separator";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -18,6 +19,7 @@ function readSidebarCookie(): boolean | null {
 
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(true);
+  const [dockTarget, setDockTarget] = useState<HTMLDivElement | null>(null);
 
   // The cookie is only readable on the client; sync after hydration.
   useEffect(() => {
@@ -43,11 +45,12 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           />
           <AppBreadcrumbs />
           <div className="ml-auto flex min-w-0 items-center gap-2">
+            <div ref={setDockTarget} className="contents" />
             <CommandSearch />
             <ThemeSwitcher />
           </div>
         </header>
-        {children}
+        <NavbarDockProvider value={dockTarget}>{children}</NavbarDockProvider>
       </div>
     </SidebarProvider>
   );

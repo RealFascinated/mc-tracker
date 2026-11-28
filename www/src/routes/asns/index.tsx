@@ -1,3 +1,4 @@
+import { NavbarDock } from "@/components/layout/navbar-dock";
 import { DashboardTimeControls } from "@/components/dashboard/controls/time-controls";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -181,13 +182,13 @@ function AsnsPage() {
                 Live player counts grouped by hosting network.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <NavbarDock className="flex-wrap">
               <DashboardTimeControls
                 window={timeWindow}
                 onPresetChange={setPresetTimeRange}
                 onCustomChange={setCustomTimeRange}
               />
-            </div>
+            </NavbarDock>
           </div>
           <DashboardStatCards
             summary={globalSummary}

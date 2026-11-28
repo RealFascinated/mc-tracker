@@ -1,3 +1,4 @@
+import { NavbarDock } from "@/components/layout/navbar-dock";
 import { DashboardTimeControls } from "@/components/dashboard/controls/time-controls";
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -82,11 +83,13 @@ function ServerDetailPage() {
         server={server}
         layout="page"
         trailing={
-          <DashboardTimeControls
-            window={timeWindow}
-            onPresetChange={setPresetTimeRange}
-            onCustomChange={setCustomTimeRange}
-          />
+          <NavbarDock>
+            <DashboardTimeControls
+              window={timeWindow}
+              onPresetChange={setPresetTimeRange}
+              onCustomChange={setCustomTimeRange}
+            />
+          </NavbarDock>
         }
       />
 

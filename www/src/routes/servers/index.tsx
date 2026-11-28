@@ -1,3 +1,4 @@
+import { NavbarDock } from "@/components/layout/navbar-dock";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
@@ -245,7 +246,7 @@ function ServersPage() {
                 Live player counts across every tracked Minecraft server.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <NavbarDock className="flex-wrap">
               <DashboardTimeControls
                 window={timeWindow}
                 onPresetChange={setPresetTimeRange}
@@ -255,7 +256,7 @@ function ServersPage() {
                 <Plus className="size-4" aria-hidden />
                 Suggest server
               </Button>
-            </div>
+            </NavbarDock>
           </div>
 
           <DashboardStatCards

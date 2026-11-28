@@ -1,3 +1,4 @@
+import { NavbarDock } from "@/components/layout/navbar-dock";
 import { DashboardTimeControls } from "@/components/dashboard/controls/time-controls";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -129,11 +130,13 @@ function AsnDetailPage() {
         asn={asnDetail}
         layout="page"
         trailing={
-          <DashboardTimeControls
-            window={timeWindow}
-            onPresetChange={setPresetTimeRange}
-            onCustomChange={setCustomTimeRange}
-          />
+          <NavbarDock>
+            <DashboardTimeControls
+              window={timeWindow}
+              onPresetChange={setPresetTimeRange}
+              onCustomChange={setCustomTimeRange}
+            />
+          </NavbarDock>
         }
       />
 

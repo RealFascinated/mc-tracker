@@ -1,3 +1,4 @@
+import { NavbarDock } from "@/components/layout/navbar-dock";
 import { DashboardTimeControls } from "@/components/dashboard/controls/time-controls";
 import { PageHeader } from "@/components/layout/page-header";
 import { createFileRoute } from "@tanstack/react-router";
@@ -92,11 +93,13 @@ function ComparePage() {
       <PageHeader
         title="Compare servers"
         actions={
-          <DashboardTimeControls
-            window={timeWindow}
-            onPresetChange={setPresetTimeRange}
-            onCustomChange={setCustomTimeRange}
-          />
+          <NavbarDock>
+            <DashboardTimeControls
+              window={timeWindow}
+              onPresetChange={setPresetTimeRange}
+              onCustomChange={setCustomTimeRange}
+            />
+          </NavbarDock>
         }
       />
 
