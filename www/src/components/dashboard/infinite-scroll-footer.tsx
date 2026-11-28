@@ -8,7 +8,7 @@ type InfiniteScrollFooterProps = {
 };
 
 /**
- * "Showing X of Y" footer that calls `onLoadMore` when it scrolls near the
+ * Invisible sentinel that calls `onLoadMore` when it scrolls near the
  * viewport. Re-fires after each page while it stays visible, so short pages
  * keep filling until the sentinel is pushed off-screen.
  */
@@ -34,14 +34,5 @@ export function InfiniteScrollFooter({
     return null;
   }
 
-  return (
-    <div
-      ref={ref}
-      className="flex flex-wrap items-center justify-center gap-3.5 pt-1 text-[12.5px] text-muted-foreground"
-    >
-      <span>
-        Showing {shown} of {total}
-      </span>
-    </div>
-  );
+  return <div ref={ref} aria-hidden className="h-px" />;
 }
