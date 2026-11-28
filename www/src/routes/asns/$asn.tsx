@@ -1,6 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { DashboardTimeControls } from "@/components/dashboard/controls/time-controls";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
 import { useMemo } from "react";
 
 import { AsnIdentityHeader } from "@/components/dashboard/server/asn-identity-header";
@@ -11,7 +11,6 @@ import { ServerMetricsGrid } from "@/components/dashboard/grids/server-metrics-g
 import { NotFoundPage } from "@/components/not-found-page";
 import { MetricChartsScope } from "@/components/metrics/metric-charts-scope";
 import { useMetricTimeWindowControls } from "@/hooks/metrics/use-metric-time-window-controls";
-import { useMetricTimeWindowLinkSearch } from "@/hooks/metrics/use-metric-time-window-link-search";
 import { usePersistedServerSort } from "@/hooks/use-persisted-server-sort";
 import { useSearchParamNavigation } from "@/hooks/use-search-param-navigation";
 import { asnDisplayName, parseAsnOrgSearchParam } from "@/lib/api/asns";
@@ -87,7 +86,6 @@ function AsnDetailPage() {
     order: urlOrder,
   } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const timeWindowSearch = useMetricTimeWindowLinkSearch();
   const { refreshIntervalMs } = useDashboardRefresh();
   const initialAsn = Route.useLoaderData();
   const asnOrg = searchAsnOrg ?? "";
@@ -105,7 +103,12 @@ function AsnDetailPage() {
     ),
   );
 
-  const { timeWindow, handleZoomToRange } = useMetricTimeWindowControls(
+  const {
+    timeWindow,
+    handleZoomToRange,
+    setPresetTimeRange,
+    setCustomTimeRange,
+  } = useMetricTimeWindowControls(
     { range: searchRange, from: searchFrom, to: searchTo },
     navigate,
   );
@@ -122,25 +125,25 @@ function AsnDetailPage() {
 
   return (
     <main className="dashboard-shell server-detail-page">
-      <Link
-        to="/asns"
-        search={timeWindowSearch}
-        className="server-detail-back inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" aria-hidden />
-        Back to networks
-      </Link>
-
-      <>
-        <DashboardCard className="server-detail-card">
-          <AsnIdentityHeader asn={asnDetail} layout="page" />
-        </DashboardCard>
-      </>
+      <AsnIdentityHeader
+        asn={asnDetail}
+        layout="page"
+        trailing={
+          <DashboardTimeControls
+            window={timeWindow}
+            onPresetChange={setPresetTimeRange}
+            onCustomChange={setCustomTimeRange}
+          />
+        }
+      />
 
       <MetricChartsScope window={timeWindow} onZoomToRange={handleZoomToRange}>
         <>
           <DashboardCard className="hero-chart-panel">
-            <DashboardCardHeader title="Player history" />
+            <DashboardCardHeader
+              title="Player history"
+              subtitle="Combined players online across this network."
+            />
             <AsnPlayersChart
               asn={asnDetail.asn}
               asnOrg={asnDetail.asnOrg}

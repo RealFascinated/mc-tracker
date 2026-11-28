@@ -1,21 +1,20 @@
+import { useTheme } from "next-themes";
+import { Toaster as Sonner } from "sonner";
+import type { ToasterProps } from "sonner";
 import {
   CircleCheckIcon,
   InfoIcon,
-  Loader2Icon,
-  OctagonXIcon,
   TriangleAlertIcon,
+  OctagonXIcon,
+  Loader2Icon,
 } from "lucide-react";
-import { Toaster as Sonner } from "sonner";
-import type { ToasterProps } from "sonner";
 
-import { useTheme } from "@/hooks/use-theme";
-
-function Toaster({ ...props }: ToasterProps) {
-  const { resolvedTheme } = useTheme();
+const Toaster = ({ ...props }: ToasterProps) => {
+  const { theme = "system" } = useTheme();
 
   return (
     <Sonner
-      theme={resolvedTheme}
+      theme={theme as ToasterProps["theme"]}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
@@ -40,6 +39,6 @@ function Toaster({ ...props }: ToasterProps) {
       {...props}
     />
   );
-}
+};
 
 export { Toaster };

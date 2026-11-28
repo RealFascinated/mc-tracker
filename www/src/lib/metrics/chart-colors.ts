@@ -8,7 +8,6 @@ const CHART_COLOR_VARS = [
   "--chart-3",
   "--chart-4",
   "--chart-5",
-  "--chart-6",
 ] as const;
 
 export function getChartColors(): Array<string> {

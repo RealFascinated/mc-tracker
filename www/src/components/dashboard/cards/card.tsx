@@ -13,7 +13,7 @@ function DashboardCard({ children, className, style }: DashboardCardProps) {
     <div
       style={style}
       className={cn(
-        "overflow-hidden rounded-soft border border-border bg-card",
+        "overflow-hidden rounded-lg border border-border bg-card",
         className,
       )}
     >

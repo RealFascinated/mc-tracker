@@ -108,7 +108,7 @@ export function TrackerChatWidget({ open, onClose }: TrackerChatWidgetProps) {
             height: chatWindowSize.height,
           }}
           className={cn(
-            "fixed right-4 bottom-4 z-50 origin-bottom-right",
+            "fixed right-6 bottom-6 z-50 origin-bottom-right",
             isResizing && "transition-none",
             !isResizing &&
               panelOpen &&
@@ -131,7 +131,7 @@ export function TrackerChatWidget({ open, onClose }: TrackerChatWidgetProps) {
             setMounted(false);
           }}
         >
-          <DashboardCard className="flex h-full flex-col border-monitor/25 shadow-2xl ring-1 ring-black/10 dark:border-monitor/30 dark:ring-white/10">
+          <DashboardCard className="flex h-full flex-col border-primary/25 shadow-2xl ring-1 ring-black/10 dark:border-primary/30 dark:ring-white/10">
             {isResizable ? (
               <button
                 type="button"

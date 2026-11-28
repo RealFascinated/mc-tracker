@@ -44,7 +44,7 @@ export function ChatBubble({
       <div className="flex w-full min-w-0 justify-end">
         <div
           className={cn(
-            "max-w-[88%] rounded-soft border border-monitor bg-monitor px-3 py-2 text-sm whitespace-pre-wrap text-white dark:border-monitor-100 dark:bg-monitor/90",
+            "max-w-[88%] rounded-lg border border-primary bg-primary px-3 py-2 text-sm whitespace-pre-wrap text-primary-foreground dark:border-primary dark:bg-primary/90",
           )}
         >
           {message.content}

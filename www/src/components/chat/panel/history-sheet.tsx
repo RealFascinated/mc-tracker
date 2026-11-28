@@ -68,9 +68,9 @@ function HistoryLoadingSkeleton() {
       {Array.from({ length: 4 }, (_, index) => (
         <li
           key={index}
-          className="flex gap-3 rounded-soft border border-border px-4 py-3.5"
+          className="flex gap-3 rounded-lg border border-border px-4 py-3.5"
         >
-          <Skeleton className="size-9 shrink-0 rounded-soft" />
+          <Skeleton className="size-9 shrink-0 rounded-lg" />
           <div className="flex min-w-0 flex-1 flex-col gap-2 py-0.5">
             <Skeleton className="h-3.5 w-4/5 rounded-sm" />
             <Skeleton className="h-3 w-1/3 rounded-sm" />
@@ -171,7 +171,7 @@ export function ChatHistorySheet({
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
             {isPending ? <HistoryLoadingSkeleton /> : null}
             {isError ? (
-              <Alert variant="destructive" className="rounded-soft">
+              <Alert variant="destructive" className="rounded-lg">
                 <AlertTitle>Failed to load history</AlertTitle>
                 <AlertDescription>
                   Check your connection and try again.
@@ -179,7 +179,7 @@ export function ChatHistorySheet({
               </Alert>
             ) : null}
             {!isPending && !isError && sessionCount === 0 ? (
-              <Empty className="rounded-soft border border-dashed border-border">
+              <Empty className="rounded-lg border border-dashed border-border">
                 <EmptyHeader>
                   <EmptyMedia>
                     <MessageSquareTextIcon className="text-muted-foreground size-10 stroke-1" />
@@ -201,7 +201,7 @@ export function ChatHistorySheet({
                     <li key={session.sessionId}>
                       <div
                         className={cn(
-                          "group relative flex items-stretch gap-2 rounded-soft border transition-colors",
+                          "group relative flex items-stretch gap-2 rounded-lg border transition-colors",
                           isActive
                             ? "border-primary/50 bg-primary/8 shadow-sm"
                             : "border-border bg-card hover:border-border/80 hover:bg-muted/35",
@@ -214,7 +214,7 @@ export function ChatHistorySheet({
                         >
                           <span
                             className={cn(
-                              "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-soft border",
+                              "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border",
                               isActive
                                 ? "border-primary/30 bg-primary/10 text-primary"
                                 : "border-border bg-muted/50 text-muted-foreground",
@@ -281,7 +281,7 @@ export function ChatHistorySheet({
           }
         }}
       >
-        <AlertDialogContent className="rounded-soft sm:max-w-sm">
+        <AlertDialogContent className="rounded-lg sm:max-w-sm">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete conversation?</AlertDialogTitle>
             <AlertDialogDescription>

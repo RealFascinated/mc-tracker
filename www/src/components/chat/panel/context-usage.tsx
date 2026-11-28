@@ -48,7 +48,7 @@ function ContextUsageTooltip({ usage }: { usage: ChatTokenUsage }) {
           <p
             className={cn(
               "shrink-0 text-lg font-semibold tabular-nums",
-              hot ? "text-destructive" : "text-success",
+              hot ? "text-destructive" : "text-status-online",
             )}
           >
             {pct}%
@@ -62,7 +62,7 @@ function ContextUsageTooltip({ usage }: { usage: ChatTokenUsage }) {
             "mt-2.5 h-1.5 rounded-full bg-muted/80 **:data-[slot=progress-indicator]:rounded-full",
             hot
               ? "**:data-[slot=progress-indicator]:bg-destructive"
-              : "**:data-[slot=progress-indicator]:bg-success",
+              : "**:data-[slot=progress-indicator]:bg-status-online",
           )}
         />
       </div>
@@ -103,7 +103,7 @@ export function ContextUsage({
           type="button"
           variant="ghost"
           size="icon-sm"
-          className={cn(hot ? "text-destructive" : "text-success")}
+          className={cn(hot ? "text-destructive" : "text-status-online")}
           aria-label={`Context ${pct}% used`}
         >
           <svg

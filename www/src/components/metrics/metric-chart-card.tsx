@@ -81,7 +81,7 @@ function ChartSeriesToggle({
       variant="outline"
       size="sm"
       className={cn(
-        "h-auto min-h-0 gap-1.5 rounded-snug px-2 py-1 font-normal",
+        "h-auto min-h-0 gap-1.5 rounded-md px-2 py-1 font-normal",
         hidden
           ? "border-transparent bg-transparent text-muted-foreground/55 hover:bg-muted/50"
           : "border-border bg-background/90 text-foreground shadow-sm hover:bg-background",

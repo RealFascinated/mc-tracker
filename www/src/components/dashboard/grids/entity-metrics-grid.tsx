@@ -5,8 +5,8 @@ import { cn } from "cnfast";
 
 import type { EntityPeakStats, TimeseriesResponse } from "@/lib/api/types";
 
-import { DashboardCard } from "@/components/dashboard/cards/card";
 import { LazyMetricChartBody } from "@/components/dashboard/charts/lazy-metric-chart-body";
+import { Card } from "@/components/ui/card";
 import { resolveLazyMetricChartState } from "@/components/dashboard/charts/lazy-metric-chart-state";
 import { AnimatedStatValue } from "@/components/dashboard/stats/animated-stat-value";
 import {
@@ -58,6 +58,10 @@ export type EntityMetricsGridConfig<
   /** When set, cards share one batched query instead of one per item. */
   batchTimeseries?: EntityMetricsBatchTimeseries<T, TTimeseries, TBatch>;
   timeseriesEnabled?: (item: T) => boolean;
+  /** Rendered below the chart, inside the card. */
+  renderFooter?: (item: T) => ReactNode;
+  chartHeight?: number;
+  chartVariant?: "card" | "sparkline";
   section: EntityMetricsSectionCopy;
   wrapItem?: (props: {
     item: T;
@@ -82,6 +86,8 @@ type EntityMetricsChartProps<
   ) => VisibleTimeseriesQueryOptions<TTimeseries>;
   batchTimeseries?: EntityMetricsBatchTimeseries<T, TTimeseries, TBatch>;
   timeseriesEnabled?: (item: T) => boolean;
+  chartHeight: number;
+  chartVariant: "card" | "sparkline";
 };
 
 function EntityMetricsChart<T, TTimeseries extends TimeseriesResponse, TBatch>({
@@ -92,6 +98,8 @@ function EntityMetricsChart<T, TTimeseries extends TimeseriesResponse, TBatch>({
   timeseriesOptions,
   batchTimeseries,
   timeseriesEnabled,
+  chartHeight,
+  chartVariant,
 }: EntityMetricsChartProps<T, TTimeseries, TBatch>) {
   const { ref, isIntersecting, hasBeenVisible } =
     useGridItemVisible(visibilityKey);
@@ -144,11 +152,17 @@ function EntityMetricsChart<T, TTimeseries extends TimeseriesResponse, TBatch>({
   );
 
   return (
-    <div ref={ref} className="entity-metrics-card-chart">
+    <div
+      ref={ref}
+      className="entity-metrics-card-chart"
+      style={{ height: chartHeight }}
+    >
       <LazyMetricChartBody
         state={chartState}
         chartDef={def}
         chartData={chartData}
+        height={chartHeight}
+        variant={chartVariant}
         hydrateWhen={isIntersecting}
       />
     </div>
@@ -171,6 +185,9 @@ type EntityMetricsCardProps<
   ) => VisibleTimeseriesQueryOptions<TTimeseries>;
   batchTimeseries?: EntityMetricsBatchTimeseries<T, TTimeseries, TBatch>;
   timeseriesEnabled?: (item: T) => boolean;
+  renderFooter?: (item: T) => ReactNode;
+  chartHeight: number;
+  chartVariant: "card" | "sparkline";
 };
 
 type EntityMetricsCardHeaderProps<T> = {
@@ -194,9 +211,12 @@ function EntityMetricsCard<T, TTimeseries extends TimeseriesResponse, TBatch>({
   timeseriesOptions,
   batchTimeseries,
   timeseriesEnabled,
+  renderFooter,
+  chartHeight,
+  chartVariant,
 }: EntityMetricsCardProps<T, TTimeseries, TBatch>) {
   return (
-    <DashboardCard className="entity-metrics-card h-full">
+    <Card className="entity-metrics-card h-full gap-0 py-0">
       <EntityMetricsCardHeader item={item} renderHeader={renderHeader} />
       <EntityMetricsChart
         visibilityKey={visibilityKey}
@@ -206,8 +226,11 @@ function EntityMetricsCard<T, TTimeseries extends TimeseriesResponse, TBatch>({
         timeseriesOptions={timeseriesOptions}
         batchTimeseries={batchTimeseries}
         timeseriesEnabled={timeseriesEnabled}
+        chartHeight={chartHeight}
+        chartVariant={chartVariant}
       />
-    </DashboardCard>
+      {renderFooter ? renderFooter(item) : null}
+    </Card>
   );
 }
 
@@ -227,6 +250,9 @@ export function EntityMetricsGrid<
   timeseriesOptions,
   batchTimeseries,
   timeseriesEnabled,
+  renderFooter,
+  chartHeight = 220,
+  chartVariant = "card",
   section,
   wrapItem,
   gridContainerClassName,
@@ -243,10 +269,15 @@ export function EntityMetricsGrid<
     return (
       <section className="entity-metrics-section">
         <div className="entity-metrics-section-header">
-          <h2 className="entity-metrics-section-title">{section.title}</h2>
-          <p className="entity-metrics-section-subtitle">
-            {section.emptyFiltered}
-          </p>
+          <div className="min-w-0">
+            <h2 className="entity-metrics-section-title">{section.title}</h2>
+            <p className="entity-metrics-section-subtitle">
+              {section.emptyFiltered}
+            </p>
+          </div>
+          {headerTrailing ? (
+            <div className="w-full min-w-0 lg:w-auto">{headerTrailing}</div>
+          ) : null}
         </div>
         <div className="entity-metrics-empty">
           <p className="text-sm text-muted-foreground">
@@ -269,7 +300,7 @@ export function EntityMetricsGrid<
           </p>
         </div>
         {headerTrailing ? (
-          <div className="shrink-0">{headerTrailing}</div>
+          <div className="w-full min-w-0 lg:w-auto">{headerTrailing}</div>
         ) : null}
       </div>
 
@@ -289,6 +320,9 @@ export function EntityMetricsGrid<
                 timeseriesOptions={timeseriesOptions}
                 batchTimeseries={batchTimeseries}
                 timeseriesEnabled={timeseriesEnabled}
+                renderFooter={renderFooter}
+                chartHeight={chartHeight}
+                chartVariant={chartVariant}
               />
             );
             if (wrapItem) {

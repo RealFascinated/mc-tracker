@@ -266,9 +266,16 @@ const servers = SERVER_DEFS.map((def, index) => {
 
 const serverById = new Map(servers.map((server) => [server.id, server]));
 
+const nowDate = new Date(NOW * 1_000);
+const MONTH_START = Math.floor(
+  Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), 1) / 1_000,
+);
+
 const globalPeaks = (() => {
   let peak24h = 0;
   let peak7d = 0;
+  let peakMonth = 0;
+  let peakMonthTimestamp = MONTH_START;
   for (let timestamp = NOW - DAY; timestamp <= NOW; timestamp += 3_600) {
     let total = 0;
     for (const server of servers) total += serverValueFloat(server, timestamp);
@@ -279,7 +286,21 @@ const globalPeaks = (() => {
     for (const server of servers) total += serverValueFloat(server, timestamp);
     if (total > peak7d) peak7d = total;
   }
-  return { players24h: Math.round(peak24h), players7d: Math.round(peak7d) };
+  for (let timestamp = MONTH_START; timestamp <= NOW; timestamp += 300) {
+    let total = 0;
+    for (const server of servers) total += serverValueFloat(server, timestamp);
+    if (total > peakMonth) {
+      peakMonth = total;
+      peakMonthTimestamp = timestamp;
+    }
+  }
+  return {
+    players24h: Math.round(peak24h),
+    players7d: Math.round(peak7d),
+    playersMonth: peakMonth
+      ? { value: Math.round(peakMonth), timestamp: iso(peakMonthTimestamp) }
+      : null,
+  };
 })();
 
 // ---------------------------------------------------------------------------
@@ -339,7 +360,11 @@ function serversSummary() {
     playersPc,
     playersPe,
     trackedServers: servers.length,
-    peaks: { players24h: globalPeaks.players24h, players7d: globalPeaks.players7d },
+    peaks: {
+      players24h: globalPeaks.players24h,
+      players7d: globalPeaks.players7d,
+      playersMonth: globalPeaks.playersMonth,
+    },
   };
 }
 
@@ -384,7 +409,7 @@ function asnAggregate(asn, asnOrg) {
       playersPc,
       playersPe,
       trackedServers: members.length,
-      peaks: { players24h: Math.round(peak24h), players7d: null },
+      peaks: { players24h: Math.round(peak24h), players7d: null, playersMonth: null },
     },
     allTimePlayers,
   };
@@ -625,12 +650,17 @@ const chatQuota = {
   resetsAt: iso(NOW + 5 * DAY),
 };
 
-function meResponse() {
+function meResponse(req) {
+  // Start the mock with MC_MOCK_ADMIN=1 (or send cookie mc_mock_role=admin
+  // from the browser) to browse the admin pages.
+  const isAdmin =
+    process.env.MC_MOCK_ADMIN === "1" ||
+    parseCookies(req.headers.cookie).mc_mock_role === "admin";
   return {
     email: demoUser.email,
     displayName: demoUser.displayName,
-    role: demoUser.role,
-    flags: demoUser.flags,
+    role: isAdmin ? "admin" : demoUser.role,
+    flags: isAdmin ? 3 : demoUser.flags,
     chatQuota,
   };
 }
@@ -1437,7 +1467,7 @@ async function handleAuth(req, res, segments, method) {
     if (!isLoggedIn(req)) {
       return sendError(res, 401, "unauthorized", "not authenticated");
     }
-    return sendJson(res, 200, meResponse());
+    return sendJson(res, 200, meResponse(req));
   }
 
   if (action === "login" && segments.length === 2) {
@@ -1477,7 +1507,7 @@ async function handleAuth(req, res, segments, method) {
     if (typeof body.displayName === "string") {
       demoUser.displayName = body.displayName;
     }
-    return sendJson(res, 200, meResponse());
+    return sendJson(res, 200, meResponse(req));
   }
 
   if (action === "password" && segments.length === 2) {

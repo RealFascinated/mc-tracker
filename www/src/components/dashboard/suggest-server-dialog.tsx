@@ -193,7 +193,7 @@ function SuggestServerDialog({
                 submit it for review.
               </DialogDescription>
             </DialogHeader>
-            <div className="flex gap-3 rounded-soft border border-border bg-muted/30 p-3">
+            <div className="flex gap-3 rounded-lg border border-border bg-muted/30 p-3">
               <ServerFavicon
                 name={confirmServer?.registryEntry?.displayName ?? ""}
                 favicon={serverFaviconUrl(confirmServer!)}
@@ -227,7 +227,7 @@ function SuggestServerDialog({
               </Button>
               <Button
                 type="button"
-                variant="brand"
+                variant="default"
                 disabled={submitMutation.isPending}
                 onClick={handleConfirm}
               >
@@ -262,7 +262,7 @@ function SuggestServerDialog({
                 </Button>
                 <Button
                   type="submit"
-                  variant="brand"
+                  variant="default"
                   disabled={state.isChecking}
                 >
                   {state.isChecking ? "Checking…" : "Check server"}

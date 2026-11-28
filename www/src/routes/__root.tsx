@@ -7,7 +7,7 @@ import {
 
 import { NotFoundPage } from "@/components/not-found-page";
 import { RouteErrorPage } from "@/components/route-error-page";
-import { SiteFrame } from "@/components/site/header";
+import { AppFrame } from "@/components/layout/app-frame";
 import { DeferredChatWidget } from "@/components/chat/widget/deferred";
 import { ScrollToTopButton } from "@/components/site/scroll-to-top-button";
 import { Toaster } from "@/components/ui/sonner";
@@ -72,7 +72,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           <TooltipProvider>
             <AuthProvider>
               <DashboardRefreshProvider>
-                <SiteFrame>{children}</SiteFrame>
+                <AppFrame>{children}</AppFrame>
               </DashboardRefreshProvider>
               <Toaster richColors closeButton />
               <ScrollToTopButton />

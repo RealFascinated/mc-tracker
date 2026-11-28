@@ -37,11 +37,11 @@ export function getChartEventAnnotationColor(
 ): string {
   switch (eventType) {
     case "added":
-      return readCssVar("--monitor");
+      return readCssVar("--primary");
     case "removed":
       return readCssVar("--destructive");
     case "paused":
-      return readCssVar("--warning");
+      return readCssVar("--status-degraded");
     case "unpaused":
       return readCssVar("--chart-2");
   }

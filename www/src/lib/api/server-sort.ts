@@ -13,8 +13,8 @@ export type ServerSort = {
 };
 
 export const DEFAULT_SERVER_SORT: ServerSort = {
-  field: "name",
-  order: "asc",
+  field: "players",
+  order: "desc",
 };
 
 export const SERVER_SORT_FIELD_OPTIONS: Array<{

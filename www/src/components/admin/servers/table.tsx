@@ -170,7 +170,7 @@ export function AdminServersTable({
           row.original.paused ? (
             <span className="text-muted-foreground">Paused</span>
           ) : (
-            <span className="text-success">Active</span>
+            <span className="text-status-online">Active</span>
           ),
       },
       {

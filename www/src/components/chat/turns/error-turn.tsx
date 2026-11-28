@@ -25,7 +25,7 @@ export function ChatErrorTurn({
   return (
     <MessageScrollerItem messageId={message.id} scrollAnchor>
       <div className="flex w-full min-w-0 justify-start">
-        <Alert variant="destructive" className="max-w-[88%] rounded-soft">
+        <Alert variant="destructive" className="max-w-[88%] rounded-lg">
           <AlertCircleIcon />
           <AlertTitle>Response failed</AlertTitle>
           <AlertDescription>{message.content}</AlertDescription>

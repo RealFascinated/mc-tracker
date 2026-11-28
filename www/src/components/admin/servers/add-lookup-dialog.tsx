@@ -64,7 +64,7 @@ function ServerLookupDetails({ server }: { server: McutilsServer }) {
   const location = serverLocationLabel(server);
 
   return (
-    <div className="flex gap-3 rounded-soft border border-border bg-muted/30 p-3">
+    <div className="flex gap-3 rounded-lg border border-border bg-muted/30 p-3">
       <ServerFavicon
         name={displayName}
         favicon={serverFaviconUrl(server)}
@@ -159,7 +159,7 @@ function AddServerLookupDialog({
           </Button>
           <Button
             type="button"
-            variant="brand"
+            variant="default"
             disabled={isAdding}
             onClick={onConfirm}
           >

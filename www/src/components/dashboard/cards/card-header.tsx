@@ -24,16 +24,18 @@ export function DashboardCardHeader({
     <div className={cn("border-b border-border px-4 py-3", className)}>
       <div
         className={cn(
-          "flex justify-between gap-3",
+          "flex flex-wrap justify-between gap-x-3 gap-y-2",
           subtitle ? "items-start" : "items-center",
         )}
       >
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-48">
           <div className="flex items-center gap-2">
             {Icon ? (
               <Icon className="size-4 shrink-0 text-muted-foreground" />
             ) : null}
-            <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+            <h2 className="text-[15px] font-semibold text-foreground">
+              {title}
+            </h2>
           </div>
           {subtitle ? (
             <div className="mt-1 text-xs text-muted-foreground">{subtitle}</div>

@@ -1,3 +1,5 @@
+import { DashboardTimeControls } from "@/components/dashboard/controls/time-controls";
+import { PageHeader } from "@/components/layout/page-header";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
@@ -110,7 +112,12 @@ function AsnsPage() {
     [navigate],
   );
 
-  const { timeWindow, handleZoomToRange } = useMetricTimeWindowControls(
+  const {
+    timeWindow,
+    handleZoomToRange,
+    setPresetTimeRange,
+    setCustomTimeRange,
+  } = useMetricTimeWindowControls(
     { range: searchRange, from: searchFrom, to: searchTo },
     navigate,
   );
@@ -142,6 +149,17 @@ function AsnsPage() {
         </main>
       ) : (
         <main className="dashboard-shell">
+          <PageHeader
+            title="Networks"
+            description="Players grouped by hosting network."
+            actions={
+              <DashboardTimeControls
+                window={timeWindow}
+                onPresetChange={setPresetTimeRange}
+                onCustomChange={setCustomTimeRange}
+              />
+            }
+          />
           <DashboardStatsRow summary={globalSummary} />
 
           <MetricChartsScope

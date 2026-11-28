@@ -1,6 +1,6 @@
 "use client";
 
-import * as React from "react";
+import type * as React from "react";
 import { MessageScroller as MessageScrollerPrimitive } from "@shadcn/react/message-scroller";
 
 import { cn } from "cnfast";

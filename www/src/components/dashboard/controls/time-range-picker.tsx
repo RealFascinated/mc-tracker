@@ -269,7 +269,7 @@ export function DashboardTimeRangePicker({
                 </div>
               </div>
               {customDraft.customError ? (
-                <Alert variant="destructive" className="rounded-snug">
+                <Alert variant="destructive" className="rounded-md">
                   <AlertDescription>{customDraft.customError}</AlertDescription>
                 </Alert>
               ) : null}

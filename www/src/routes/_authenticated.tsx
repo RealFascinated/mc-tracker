@@ -23,10 +23,8 @@ function AuthenticatedLayout() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-7xl">
-      <div className="app-shell-content">
-        <Outlet />
-      </div>
-    </main>
+    <div className="flex flex-col gap-4 p-6">
+      <Outlet />
+    </div>
   );
 }

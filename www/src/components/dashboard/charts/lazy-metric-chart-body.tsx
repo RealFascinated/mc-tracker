@@ -20,6 +20,7 @@ type LazyMetricChartBodyProps = {
   chartData: MetricTimeSeries;
   hydrateWhen: boolean;
   height?: number;
+  variant?: "card" | "sparkline";
 };
 
 function LazyMetricChartOverlay({
@@ -50,6 +51,7 @@ export function LazyMetricChartBody({
   chartData,
   hydrateWhen,
   height = DASHBOARD_CARD_CHART_HEIGHT,
+  variant = "card",
 }: LazyMetricChartBodyProps) {
   if (state.kind === "error") {
     return (
@@ -96,6 +98,7 @@ export function LazyMetricChartBody({
         emptyMessage={DASHBOARD_CHART_EMPTY_MESSAGE}
         className="h-full"
         hydrateWhen={hydrateWhen}
+        variant={variant}
         {...DASHBOARD_CHART_PROPS}
       />
     </div>

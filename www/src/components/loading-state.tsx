@@ -21,7 +21,7 @@ function LoadingState({
         className,
       )}
     >
-      <Spinner className="text-monitor dark:text-monitor" />
+      <Spinner className="text-primary dark:text-primary" />
       <span>{message}</span>
     </output>
   );

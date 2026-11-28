@@ -8,14 +8,14 @@ type DashboardStatsRowProps = {
 };
 
 const PLATFORM_BAR_COLOR: Record<string, string> = {
-  PC: "var(--platform-java)",
-  PE: "var(--platform-bedrock)",
+  PC: "var(--chart-1)",
+  PE: "var(--chart-2)",
 };
 
 export function DashboardStatsRow({ summary }: DashboardStatsRowProps) {
   const platformFacts = SERVER_PLATFORM_OPTIONS.map((platform) => ({
     label: platform.label,
-    value: summary[platform.summaryField] ?? 0,
+    value: summary[platform.summaryField],
     color: PLATFORM_BAR_COLOR[platform.value],
   }));
 

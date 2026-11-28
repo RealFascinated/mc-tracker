@@ -14,10 +14,9 @@ function ServerPlatformBadge({
 
   return (
     <Badge
-      variant="outline"
+      variant="secondary"
       className={cn(
-        "h-[1.125rem] rounded-snug border-transparent px-1.5 text-[0.625rem] font-semibold tracking-wide",
-        config.badgeClassName,
+        "h-[1.125rem] rounded-md px-1.5 text-[0.625rem] font-semibold tracking-wide",
         className,
       )}
     >

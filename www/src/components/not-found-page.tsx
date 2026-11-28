@@ -26,7 +26,7 @@ function NotFoundPage({
     <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col items-center justify-center px-4 py-16 sm:py-24">
       <div className="flex max-w-md flex-col items-center text-center">
         <p
-          className="text-6xl font-bold tracking-tighter text-monitor/30 dark:text-monitor/30"
+          className="text-6xl font-bold tracking-tighter text-primary/30 dark:text-primary/30"
           aria-hidden
         >
           404
@@ -36,7 +36,7 @@ function NotFoundPage({
         <p className="mt-1 font-mono text-xs text-muted-foreground/80">
           {pathname}
         </p>
-        <Button asChild variant="highlighted" className="mt-6">
+        <Button asChild variant="default" className="mt-6">
           <Link to="/servers">
             <Home />
             Back to dashboard

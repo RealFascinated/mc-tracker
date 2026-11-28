@@ -5,14 +5,12 @@ import { EntityCardStats } from "@/components/dashboard/grids/entity-metrics-gri
 import { useMetricTimeWindowLinkSearch } from "@/hooks/metrics/use-metric-time-window-link-search";
 import { ServerFavicon } from "@/components/dashboard/server/favicon";
 import type { ServerListItem } from "@/lib/api/servers";
-import { formatServerHost } from "@/lib/api/servers";
 import { ServerHostCopy } from "@/components/dashboard/server/host-copy";
 import { ServerPlatformBadge } from "@/components/dashboard/server/platform-badge";
-import { ServerStatusDot } from "@/components/dashboard/server/status-dot";
+import { ServerStatusBadge } from "@/components/dashboard/server/status-badge";
 import { ServerTrendChips } from "@/components/dashboard/server/trend-chips";
-import { AsnHoverPreview } from "@/components/dashboard/server/asn-hover-preview";
 import { asnDetailSearch, asnLabelOptional } from "@/lib/api/asns";
-import { cn } from "cnfast";
+import { formatPlayers } from "@/lib/formatter";
 
 type ServerIdentityHeaderProps = {
   server: ServerListItem;
@@ -29,69 +27,61 @@ export function ServerIdentityHeader({
 }: ServerIdentityHeaderProps) {
   const timeWindowSearch = useMetricTimeWindowLinkSearch();
   const asnName = asnLabelOptional(server);
-  const address = formatServerHost(server.host, server.port);
+  const offline = server.status === "offline";
+  const playersOnline = offline ? 0 : server.playersOnline;
 
-  const nameContent = <div className="entity-metrics-name">{server.name}</div>;
+  const nameContent =
+    layout === "page" ? (
+      <h1 className="entity-metrics-name">{server.name}</h1>
+    ) : (
+      <div className="entity-metrics-name">{server.name}</div>
+    );
 
   const linkedNameContent = (
     <Link
       to="/servers/$serverId"
       params={{ serverId: server.id }}
       search={timeWindowSearch}
-      className="link-underline-animate link-underline-animate--primary entity-metrics-name min-w-0 transition-colors hover:text-monitor dark:hover:text-monitor focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-monitor dark:focus-visible:ring-monitor"
+      className="link-underline-animate link-underline-animate--primary entity-metrics-name min-w-0 transition-colors hover:text-primary dark:hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:focus-visible:ring-primary"
     >
       {server.name}
     </Link>
   );
 
-  return (
-    <div
-      className={cn(
-        layout === "page"
-          ? "server-detail-header"
-          : "entity-metrics-card-header",
-      )}
-    >
-      <div className="flex items-center gap-2">
-        <div className="entity-metrics-identity min-w-0 flex-1">
-          <ServerFavicon
-            name={server.name}
-            favicon={server.favicon}
-            size="md"
-          />
-          <div className="min-w-0">
-            <div className="entity-metrics-title-row">
-              <ServerStatusDot status={server.status} />
-              {linkToDetail ? linkedNameContent : nameContent}
-              <ServerPlatformBadge platform={server.type} />
-            </div>
-            <div className="entity-metrics-subtitle">
-              {layout === "card" ? (
+  if (layout === "page") {
+    return (
+      <div className="server-detail-header">
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+          <div className="flex min-w-0 flex-1 basis-80 items-start gap-3.5">
+            <ServerFavicon
+              name={server.name}
+              favicon={server.favicon}
+              className="size-10 rounded-lg"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.02em] text-foreground">
+                  {server.name}
+                </h1>
+                <ServerPlatformBadge platform={server.type} />
+                <ServerStatusBadge status={server.status} />
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                 <ServerHostCopy
                   host={server.host}
                   port={server.port}
-                  className="entity-metrics-subtitle-host"
+                  showIcon
+                  className="font-mono text-xs"
                 />
-              ) : (
-                <span className="entity-metrics-subtitle-host">{address}</span>
-              )}
-              {asnName ? (
-                <>
-                  <span
-                    className="entity-metrics-subtitle-sep"
-                    aria-hidden="true"
-                  >
-                    ·
-                  </span>
-                  {server.asn ? (
-                    layout === "card" ? (
-                      <AsnHoverPreview
-                        asn={server.asn}
-                        asnOrg={server.asnOrg}
-                        label={asnName}
-                        className="entity-metrics-subtitle-asn"
-                      />
-                    ) : (
+                {asnName ? (
+                  <>
+                    <span
+                      aria-hidden
+                      className="text-muted-foreground/60 max-sm:hidden"
+                    >
+                      ·
+                    </span>
+                    {server.asn ? (
                       <Link
                         to="/asns/$asn"
                         params={{ asn: server.asn }}
@@ -99,35 +89,67 @@ export function ServerIdentityHeader({
                           server.asnOrg,
                           timeWindowSearch,
                         )}
-                        className="link-underline-animate link-underline-animate--primary entity-metrics-subtitle-asn hover:text-monitor dark:hover:text-monitor"
+                        className="hover:text-foreground"
                         title={asnName}
                       >
                         {asnName}
                       </Link>
-                    )
-                  ) : (
-                    <span
-                      className="entity-metrics-subtitle-asn"
-                      title={asnName}
-                    >
-                      {asnName}
-                    </span>
-                  )}
-                </>
-              ) : null}
+                    ) : (
+                      <span>{asnName}</span>
+                    )}
+                  </>
+                ) : null}
+              </div>
             </div>
           </div>
+          {trailing ? <div className="shrink-0">{trailing}</div> : null}
         </div>
-        {layout === "card" ? (
-          <ServerTrendChips trend30d={server.trend30d} className="shrink-0" />
-        ) : null}
-        {trailing ? <div className="shrink-0">{trailing}</div> : null}
+
+        <EntityCardStats
+          playersOnline={server.playersOnline}
+          peaks={server.peaks}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="group/server-card flex flex-col gap-3 px-3.5 pt-3.5">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <ServerFavicon
+          name={server.name}
+          favicon={server.favicon}
+          size="md"
+          className="size-[34px] rounded-lg"
+        />
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-2">
+            {linkToDetail ? linkedNameContent : nameContent}
+          </div>
+          <div className="min-w-0">
+            <ServerHostCopy
+              host={server.host}
+              port={server.port}
+              className="block max-w-full truncate font-mono text-[11px] text-muted-foreground"
+            />
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5 text-muted-foreground">
+          <ServerStatusBadge status={server.status} />
+          {trailing ? (
+            <div className="flex items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/server-card:opacity-100">
+              {trailing}
+            </div>
+          ) : null}
+        </div>
       </div>
 
-      <EntityCardStats
-        playersOnline={server.playersOnline}
-        peaks={server.peaks}
-      />
+      <div className="flex min-w-0 items-baseline gap-1.5">
+        <span className="font-mono text-[26px] leading-none font-semibold tracking-tight tabular-nums">
+          {formatPlayers(playersOnline)}
+        </span>
+        <ServerTrendChips trend24h={server.trend24h} className="ml-auto" />
+      </div>
     </div>
   );
 }

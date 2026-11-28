@@ -19,16 +19,16 @@ import { toVisibleTimeseriesOptions } from "@/lib/api/visible-timeseries-options
 import type { VisibleTimeseriesQueryOptions } from "@/lib/api/visible-timeseries-options";
 import { totalPlayersChart } from "@/lib/metrics/charts/players";
 import type { ChartDefinition } from "@/lib/metrics/charts/types";
-import { DASHBOARD_CHART_PROPS } from "@/lib/metrics/dashboard-chart-constants";
+import {
+  DASHBOARD_CHART_EMPTY_MESSAGE,
+  DASHBOARD_CHART_PROPS,
+  DASHBOARD_PLAYER_HISTORY_ERROR_MESSAGE,
+} from "@/lib/metrics/dashboard-chart-constants";
 import type { MetricTimeWindow } from "@/lib/metrics/time-window";
 import { useVisibleTimeseriesQuery } from "@/hooks/timeseries/use-visible-timeseries-query";
 import { useIntersectionVisible } from "@/hooks/use-intersection-visible";
 import { LoadingState } from "@/components/loading-state";
 import { ChartEmpty } from "@/components/metrics/chart-empty";
-import {
-  DASHBOARD_CHART_EMPTY_MESSAGE,
-  DASHBOARD_PLAYER_HISTORY_ERROR_MESSAGE,
-} from "@/lib/metrics/dashboard-chart-constants";
 
 type TotalPlayersChartProps = {
   hasServers: boolean;
@@ -74,7 +74,6 @@ function perServerToMetricTimeSeries(response: {
   for (const server of response.servers) {
     const metric = timeseriesToMetric(server);
     const lane = metric.series.players_online;
-    if (!lane) continue;
     const ts = metric.timestamps;
     for (const t of ts) allTimestamps.add(t);
     serverLanes.push({
@@ -116,10 +115,7 @@ export function TotalPlayersChart({
   );
 
   const perServerOptions = useMemo(
-    () =>
-      toVisibleTimeseriesOptions(
-        perServerTimeseriesQueryOptions(window),
-      ) as VisibleTimeseriesQueryOptions<PerServerTimeseriesResponse>,
+    () => toVisibleTimeseriesOptions(perServerTimeseriesQueryOptions(window)),
     [window],
   );
 

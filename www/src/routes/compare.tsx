@@ -1,13 +1,13 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { DashboardTimeControls } from "@/components/dashboard/controls/time-controls";
+import { PageHeader } from "@/components/layout/page-header";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
 import { useMemo } from "react";
 
 import { ComparePlayersChart } from "@/components/compare/players-chart";
 import { CompareServersTable } from "@/components/compare/table";
 import { MetricChartsScope } from "@/components/metrics/metric-charts-scope";
 import { useMetricTimeWindowControls } from "@/hooks/metrics/use-metric-time-window-controls";
-import { useMetricTimeWindowLinkSearch } from "@/hooks/metrics/use-metric-time-window-link-search";
 import { serversCompareQueryOptions } from "@/lib/api/compare.queries";
 import { serverQueryOptions } from "@/lib/api/servers.queries";
 import { comparePlatformWarning } from "@/lib/api/platform";
@@ -43,10 +43,14 @@ function ComparePage() {
     ids: idsParam,
   } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const timeWindowSearch = useMetricTimeWindowLinkSearch();
   const serverIds = useMemo(() => parseCompareIdsParam(idsParam), [idsParam]);
 
-  const { timeWindow, handleZoomToRange } = useMetricTimeWindowControls(
+  const {
+    timeWindow,
+    handleZoomToRange,
+    setPresetTimeRange,
+    setCustomTimeRange,
+  } = useMetricTimeWindowControls(
     { range: searchRange, from: searchFrom, to: searchTo },
     navigate,
   );
@@ -85,14 +89,17 @@ function ComparePage() {
 
   return (
     <main className="dashboard-shell compare-page">
-      <Link
-        to="/servers"
-        search={timeWindowSearch}
-        className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" aria-hidden />
-        Back to dashboard
-      </Link>
+      <PageHeader
+        title="Compare servers"
+        description="Overlay player counts for up to several servers."
+        actions={
+          <DashboardTimeControls
+            window={timeWindow}
+            onPresetChange={setPresetTimeRange}
+            onCustomChange={setCustomTimeRange}
+          />
+        }
+      />
 
       <>
         <CompareServersTable

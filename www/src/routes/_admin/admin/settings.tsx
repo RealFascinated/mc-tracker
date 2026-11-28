@@ -158,7 +158,7 @@ function AdminSettingsPage() {
         actions={
           <Button
             type="submit"
-            variant="brand"
+            variant="default"
             disabled={!isDirty || saveMutation.isPending}
           >
             {saveMutation.isPending ? "Saving…" : "Save changes"}

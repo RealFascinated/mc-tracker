@@ -40,9 +40,13 @@ import {
 import type { ServerSuggestion } from "@/lib/api/server-suggestions";
 
 export const Route = createFileRoute("/_admin/admin/suggestions")({
-  loader: ({ context: { queryClient } }) => {
-    queryClient.ensureQueryData(adminServerSuggestionsQueryOptions("pending"));
-    queryClient.ensureQueryData(adminServerSuggestionsQueryOptions("denied"));
+  loader: async ({ context: { queryClient } }) => {
+    await Promise.all([
+      queryClient.ensureQueryData(
+        adminServerSuggestionsQueryOptions("pending"),
+      ),
+      queryClient.ensureQueryData(adminServerSuggestionsQueryOptions("denied")),
+    ]);
   },
   head: () => privatePageHead(pageTitle("Admin suggestions")),
   component: AdminSuggestionsPage,
@@ -187,7 +191,7 @@ function AdminSuggestionsPage() {
                 <div className="flex items-center justify-end gap-2">
                   <Button
                     type="button"
-                    variant="brand"
+                    variant="default"
                     size="sm"
                     onClick={() => {
                       setApproveTarget(suggestion);
@@ -297,7 +301,7 @@ function AdminSuggestionsPage() {
               </Button>
               <Button
                 type="submit"
-                variant="brand"
+                variant="default"
                 disabled={approveMutation.isPending || !approveForm}
               >
                 {approveMutation.isPending ? "Approving…" : "Approve and add"}

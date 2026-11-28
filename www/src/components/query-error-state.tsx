@@ -34,10 +34,10 @@ function QueryErrorState({
       role="alert"
       className={
         className ??
-        "flex flex-col items-center gap-4 rounded-soft border border-border bg-card px-6 py-12 text-center shadow-sm"
+        "flex flex-col items-center gap-4 rounded-lg border border-border bg-card px-6 py-12 text-center shadow-sm"
       }
     >
-      <span className="flex size-9 items-center justify-center rounded-snug bg-destructive/10 text-destructive">
+      <span className="flex size-9 items-center justify-center rounded-md bg-destructive/10 text-destructive">
         <TriangleAlert className="size-5" aria-hidden />
       </span>
       <div className="flex max-w-md flex-col gap-2">
@@ -50,7 +50,7 @@ function QueryErrorState({
         ) : null}
       </div>
       {onRetry ? (
-        <Button variant="highlighted" size="lg" onClick={onRetry}>
+        <Button variant="default" size="lg" onClick={onRetry}>
           <RotateCw className={isRetrying ? "animate-spin" : undefined} />
           {isRetrying ? "Retrying…" : "Try again"}
         </Button>

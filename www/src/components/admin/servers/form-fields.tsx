@@ -58,7 +58,7 @@ function AdminServerFormFields({
         <select
           id={`${idPrefix}-type`}
           className={cn(
-            "flex h-8 w-full rounded-snug border border-border bg-background px-2 text-sm",
+            "flex h-8 w-full rounded-md border border-border bg-background px-2 text-sm",
             "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none",
           )}
           value={values.type}

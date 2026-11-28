@@ -16,7 +16,7 @@ export function ChatAuthGate() {
         </p>
       </div>
       <div className="flex w-full flex-col gap-2">
-        <Button variant="brand" asChild>
+        <Button variant="default" asChild>
           <Link to="/login">Sign in</Link>
         </Button>
         <Button variant="outline" asChild>

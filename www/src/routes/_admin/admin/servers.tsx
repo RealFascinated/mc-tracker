@@ -261,7 +261,7 @@ function AdminServersPage() {
               <div className="sm:col-span-2">
                 <Button
                   type="submit"
-                  variant="brand"
+                  variant="default"
                   disabled={ui.isCheckingServer || createMutation.isPending}
                 >
                   {ui.isCheckingServer
@@ -346,7 +346,7 @@ function AdminServersPage() {
               </Button>
               <Button
                 type="submit"
-                variant="brand"
+                variant="default"
                 disabled={updateMutation.isPending || !ui.editState}
               >
                 {updateMutation.isPending ? "Saving…" : "Save changes"}

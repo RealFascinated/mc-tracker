@@ -1,4 +1,5 @@
-import { getServerPlatform, type ServerPlatform } from "@/lib/api/platform";
+import { getServerPlatform } from "@/lib/api/platform";
+import type { ServerPlatform } from "@/lib/api/platform";
 
 export type MonitoredServerEventType =
   "added" | "removed" | "paused" | "unpaused";

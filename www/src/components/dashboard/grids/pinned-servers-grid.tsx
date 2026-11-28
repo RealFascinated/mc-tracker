@@ -25,6 +25,7 @@ import { EntityMetricsGrid } from "@/components/dashboard/grids/entity-metrics-g
 import type { EntityMetricsBatchTimeseries } from "@/components/dashboard/grids/entity-metrics-grid";
 import { ServerIdentityHeader } from "@/components/dashboard/server/identity-header";
 import { ServerPinButton } from "@/components/dashboard/server/pin-button";
+import { ServerCardFooter } from "@/components/dashboard/server/server-card-footer";
 import { Button } from "@/components/ui/button";
 import { reorderPinnedServers } from "@/lib/api/pinned-servers";
 import { pinnedServersQueryKey } from "@/lib/api/pinned-servers.queries";
@@ -35,7 +36,10 @@ import type {
 } from "@/lib/api/servers";
 import { perServerTimeseriesQueryOptions } from "@/lib/api/servers.queries";
 import { toVisibleTimeseriesOptions } from "@/lib/api/visible-timeseries-options";
-import { createServerPlayersChart } from "@/lib/metrics/charts/players";
+import {
+  createServerPlayersChart,
+  OFFLINE_CHART_COLOR,
+} from "@/lib/metrics/charts/players";
 import type { MetricTimeWindow } from "@/lib/metrics/time-window";
 import { cn } from "cnfast";
 
@@ -195,7 +199,16 @@ export function PinnedServersGrid({ servers, window }: PinnedServersGridProps) {
 
   const chartDef = useCallback(
     (server: ServerListItem) =>
-      createServerPlayersChart(`pinned-server-players-${server.id}`),
+      createServerPlayersChart(
+        `pinned-server-players-${server.id}`,
+        "autoMin",
+        undefined,
+        server.status === "offline" ? OFFLINE_CHART_COLOR : undefined,
+      ),
+    [],
+  );
+  const renderFooter = useCallback(
+    (server: ServerListItem) => <ServerCardFooter server={server} />,
     [],
   );
 
@@ -256,6 +269,9 @@ export function PinnedServersGrid({ servers, window }: PinnedServersGridProps) {
           trackedCount={items.length}
           getKey={(server) => `pinned:${server.id}`}
           renderHeader={renderHeader}
+          renderFooter={renderFooter}
+          chartHeight={88}
+          chartVariant="sparkline"
           chartDef={chartDef}
           batchTimeseries={batchTimeseries}
           timeseriesEnabled={(server) => server.id.length > 0}

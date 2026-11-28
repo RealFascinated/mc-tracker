@@ -1,20 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Grid2x2, Rows3 } from "lucide-react";
-import { lazy, Suspense, useMemo } from "react";
+import { Plus } from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 
-import { DashboardStatsRow } from "@/components/dashboard/stats/dashboard-stats-row";
+import { DashboardStatCards } from "@/components/dashboard/stats/dashboard-stat-cards";
 import { HeroChartPanel } from "@/components/dashboard/charts/hero-chart-panel";
 import { ServerMetricsGrid } from "@/components/dashboard/grids/server-metrics-grid";
-import { ServersTable } from "@/components/dashboard/tables/servers-table";
-import type {
-  SortField,
-  SortDirection,
-} from "@/components/dashboard/tables/servers-table";
 import { DashboardLoadingSkeleton } from "@/components/dashboard/dashboard-loading-skeleton";
+import { DashboardSearchInput } from "@/components/dashboard/controls/search-input";
+import { DashboardTimeControls } from "@/components/dashboard/controls/time-controls";
+import { ServerFilterMenu } from "@/components/dashboard/server/server-filter-menu";
+import { ServerStatusFilterToggle } from "@/components/dashboard/server/status-filter-toggle";
 import { QueryErrorState } from "@/components/query-error-state";
 import { MetricChartsScope } from "@/components/metrics/metric-charts-scope";
-import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Button } from "@/components/ui/button";
 import { useMetricTimeWindowControls } from "@/hooks/metrics/use-metric-time-window-controls";
 import { usePersistedServerSort } from "@/hooks/use-persisted-server-sort";
 import { useSearchParamNavigation } from "@/hooks/use-search-param-navigation";
@@ -22,7 +21,6 @@ import { useDashboardRefresh } from "@/hooks/use-dashboard-refresh";
 import {
   filterServersByPlatform,
   parseServerPlatformFilterParam,
-  platformFilterEmptyCopy,
 } from "@/lib/api/platform";
 import type { ServerPlatformFilter } from "@/lib/api/platform";
 import {
@@ -31,6 +29,7 @@ import {
   resolveServerSort,
 } from "@/lib/api/server-sort";
 import type { ServerSortField, SortOrder } from "@/lib/api/server-sort";
+import type { ServerStatus } from "@/lib/api/servers";
 import { serversQueryOptions } from "@/lib/api/servers.queries";
 import { pinnedServersQueryOptions } from "@/lib/api/pinned-servers.queries";
 import { useAuth } from "@/lib/auth/context";
@@ -38,31 +37,26 @@ import { pageTitle } from "@/lib/page-title";
 import type { MetricTimeRange } from "@/lib/metrics/range";
 import { parseMetricTimeWindowSearch } from "@/lib/metrics/time-window";
 
-type ViewMode = "cards" | "table";
+const PAGE_SIZE = 24;
 
-// dnd-kit (drag reordering) only loads once a user actually has pins.
 const PinnedServersGrid = lazy(() =>
   import("@/components/dashboard/grids/pinned-servers-grid").then((mod) => ({
     default: mod.PinnedServersGrid,
   })),
 );
 
-const TABLE_SORT_FIELDS = [
-  "name",
-  "players",
-  "peak24h",
-  "peakAllTime",
-  "trend24h",
-  "trend7d",
-  "trend30d",
-] as const;
+// The suggestion form pulls in admin fields + mcutils lookup; load on demand.
+const SuggestServerDialog = lazy(() =>
+  import("@/components/dashboard/suggest-server-dialog").then((mod) => ({
+    default: mod.SuggestServerDialog,
+  })),
+);
 
-function parseTableSortFieldParam(value: unknown): SortField | undefined {
-  if (
-    typeof value === "string" &&
-    (TABLE_SORT_FIELDS as readonly string[]).includes(value)
-  ) {
-    return value as SortField;
+type StatusFilter = ServerStatus | "all";
+
+function parseStatusParam(value: unknown): ServerStatus | undefined {
+  if (value === "online" || value === "offline") {
+    return value;
   }
   return undefined;
 }
@@ -72,22 +66,18 @@ type ServersSearch = {
   from?: number;
   to?: number;
   platform?: ServerPlatformFilter;
+  status?: ServerStatus;
   sort?: ServerSortField;
   order?: SortOrder;
-  view?: ViewMode;
-  tableSort?: SortField;
-  tableOrder?: SortDirection;
 };
 
 export const Route = createFileRoute("/servers/")({
   validateSearch: (search: Record<string, unknown>): ServersSearch => ({
     ...parseMetricTimeWindowSearch(search),
     platform: parseServerPlatformFilterParam(search.platform),
+    status: parseStatusParam(search.status),
     sort: parseServerSortFieldParam(search.sort),
     order: parseSortOrderParam(search.order),
-    view: search.view === "cards" ? "cards" : undefined,
-    tableSort: parseTableSortFieldParam(search.tableSort),
-    tableOrder: parseSortOrderParam(search.tableOrder),
   }),
   loaderDeps: ({ search }) => ({
     serverSort: resolveServerSort(search),
@@ -109,19 +99,19 @@ function ServersPage() {
     from: searchFrom,
     to: searchTo,
     platform: urlPlatform,
+    status: urlStatus,
     sort: urlSortField,
     order: urlOrder,
-    view: urlView,
-    tableSort: urlTableSort,
-    tableOrder: urlTableOrder,
   } = Route.useSearch();
   const navigate = Route.useNavigate();
   const platformFilter: ServerPlatformFilter = urlPlatform ?? "all";
-  const viewMode: ViewMode = urlView ?? "table";
+  const statusFilter: StatusFilter = urlStatus ?? "all";
   const { serverSort, setServerSort } = usePersistedServerSort(navigate, {
     sort: urlSortField,
     order: urlOrder,
   });
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [suggestOpen, setSuggestOpen] = useState(false);
 
   const {
     data: serversData,
@@ -139,7 +129,12 @@ function ServersPage() {
     refetchInterval: refreshIntervalMs === false ? false : refreshIntervalMs,
   });
 
-  const { timeWindow, handleZoomToRange } = useMetricTimeWindowControls(
+  const {
+    timeWindow,
+    setPresetTimeRange,
+    setCustomTimeRange,
+    handleZoomToRange,
+  } = useMetricTimeWindowControls(
     { range: searchRange, from: searchFrom, to: searchTo },
     navigate,
   );
@@ -148,10 +143,29 @@ function ServersPage() {
     "platform",
     "all",
   );
-  const filteredServers = useMemo(
-    () => filterServersByPlatform(serversData?.servers ?? [], platformFilter),
-    [platformFilter, serversData?.servers],
+  const setStatusFilter = useSearchParamNavigation<StatusFilter>(
+    navigate,
+    "status",
+    "all",
   );
+
+  const allServers = serversData?.servers ?? [];
+  const platformServers = useMemo(
+    () => filterServersByPlatform(allServers, platformFilter),
+    [allServers, platformFilter],
+  );
+  const filteredServers = useMemo(
+    () =>
+      statusFilter === "all"
+        ? platformServers
+        : platformServers.filter((server) => server.status === statusFilter),
+    [platformServers, statusFilter],
+  );
+  const onlineServers = useMemo(
+    () => allServers.filter((server) => server.status === "online").length,
+    [allServers],
+  );
+  const visibleServers = filteredServers.slice(0, visibleCount);
   const pinnedServers = pinnedServersData?.servers ?? [];
   const pinnedServerIds = useMemo(() => {
     const servers = pinnedServersData?.servers;
@@ -162,53 +176,59 @@ function ServersPage() {
   }, [pinnedServersData?.servers]);
   const globalSummary = serversData?.summary;
   const showPageLoading = serversPending && !globalSummary;
+  const hasActiveFilter = platformFilter !== "all" || statusFilter !== "all";
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [platformFilter, statusFilter, serverSort.field, serverSort.order]);
 
   function handleRetryServers() {
     void refetchServers();
   }
 
-  const setViewMode = useSearchParamNavigation<ViewMode>(
-    navigate,
-    "view",
-    "table",
+  function handleSuggestServer() {
+    if (!isAuthenticated) {
+      void navigate({ to: "/login" });
+      return;
+    }
+    setSuggestOpen(true);
+  }
+
+  const headerControls = (
+    <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+      <ServerStatusFilterToggle
+        value={statusFilter}
+        allCount={platformServers.length}
+        onValueChange={setStatusFilter}
+      />
+      <ServerFilterMenu
+        platform={platformFilter}
+        sort={serverSort}
+        onPlatformChange={setPlatformFilter}
+        onSortChange={setServerSort}
+      />
+      <DashboardSearchInput className="w-full sm:w-56" />
+    </div>
   );
 
-  // Table sort — stored in URL search params
-  const tableSortField: SortField = urlTableSort ?? "players";
-  const tableSortDirection: SortDirection =
-    urlTableOrder ?? (tableSortField === "name" ? "asc" : "desc");
-
-  function handleTableSort(field: SortField) {
-    let newDirection: SortDirection;
-    if (field === tableSortField) {
-      newDirection = tableSortDirection === "asc" ? "desc" : "asc";
-    } else {
-      newDirection = (
-        [
-          "players",
-          "peak24h",
-          "peakAllTime",
-          "trend24h",
-          "trend7d",
-          "trend30d",
-        ] as SortField[]
-      ).includes(field)
-        ? "desc"
-        : "asc";
-    }
-
-    // Omit params when they match defaults (players + desc) to keep the URL clean
-    const isDefault = field === "players" && newDirection === "desc";
-    void navigate({
-      search: (prev) => ({
-        ...prev,
-        tableSort: isDefault ? undefined : field,
-        tableOrder: isDefault ? undefined : newDirection,
-      }),
-      replace: true,
-      resetScroll: false,
-    });
-  }
+  const loadMoreFooter =
+    filteredServers.length > 0 ? (
+      <div className="flex flex-wrap items-center justify-center gap-3.5 pt-1 text-[12.5px] text-muted-foreground">
+        <span>
+          Showing {visibleServers.length} of {filteredServers.length}
+        </span>
+        {visibleServers.length < filteredServers.length ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+          >
+            Load more
+          </Button>
+        ) : null}
+      </div>
+    ) : null;
 
   return (
     <>
@@ -226,7 +246,32 @@ function ServersPage() {
         </main>
       ) : (
         <main className="dashboard-shell">
-          <DashboardStatsRow summary={globalSummary} />
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
+              <h1 className="text-[22px] leading-tight font-semibold tracking-tight">
+                Servers
+              </h1>
+              <p className="mt-1 text-muted-foreground">
+                Live player counts across every tracked Minecraft server.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <DashboardTimeControls
+                window={timeWindow}
+                onPresetChange={setPresetTimeRange}
+                onCustomChange={setCustomTimeRange}
+              />
+              <Button type="button" onClick={handleSuggestServer}>
+                <Plus className="size-4" aria-hidden />
+                Suggest server
+              </Button>
+            </div>
+          </div>
+
+          <DashboardStatCards
+            summary={globalSummary}
+            onlineServers={onlineServers}
+          />
 
           <MetricChartsScope
             window={timeWindow}
@@ -247,58 +292,27 @@ function ServersPage() {
             ) : null}
 
             <ServerMetricsGrid
-              servers={filteredServers}
+              servers={visibleServers}
               window={timeWindow}
-              platformFilter={platformFilter}
-              onPlatformFilterChange={setPlatformFilter}
-              sort={serverSort}
-              onSortChange={setServerSort}
               trackedServers={globalSummary.trackedServers}
+              hasActiveFilter={hasActiveFilter}
+              headerTrailing={headerControls}
+              footer={loadMoreFooter}
               pinnedServerIds={pinnedServerIds}
               showPinButtons={isAuthenticated}
-              viewToggle={
-                <SegmentedControl
-                  value={viewMode}
-                  onValueChange={(v) => setViewMode(v)}
-                  aria-label="View mode"
-                  options={[
-                    {
-                      value: "cards",
-                      shortLabel: "Cards",
-                      mobileLabel: "Grid",
-                      icon: Grid2x2,
-                    },
-                    {
-                      value: "table",
-                      shortLabel: "Table",
-                      icon: Rows3,
-                    },
-                  ]}
-                />
-              }
-              hideGridContent={viewMode === "table"}
             />
-
-            <div className={viewMode === "cards" ? "hidden" : "-mt-4"}>
-              <div className="servers-table-scroll scrollbar-hide">
-                <div className="sm:min-w-[40rem]">
-                  <ServersTable
-                    servers={filteredServers}
-                    pinnedServerIds={pinnedServerIds}
-                    showPinButtons={isAuthenticated}
-                    sortField={tableSortField}
-                    sortDirection={tableSortDirection}
-                    onSort={handleTableSort}
-                    emptyMessage={
-                      platformFilterEmptyCopy(platformFilter).emptyFiltered
-                    }
-                  />
-                </div>
-              </div>
-            </div>
           </MetricChartsScope>
         </main>
       )}
+
+      {suggestOpen ? (
+        <Suspense fallback={null}>
+          <SuggestServerDialog
+            open={suggestOpen}
+            onOpenChange={setSuggestOpen}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 }

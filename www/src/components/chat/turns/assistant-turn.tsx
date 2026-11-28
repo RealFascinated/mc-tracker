@@ -39,7 +39,7 @@ export function ChatAssistantTurn({
     return (
       <MessageScrollerItem messageId={message.id} scrollAnchor>
         <div className="flex w-full min-w-0 justify-start">
-          <div className="max-w-[88%] rounded-soft border border-border bg-muted/40 px-3 py-2 text-sm text-foreground">
+          <div className="max-w-[88%] rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-foreground">
             {message.content.trim().length > 0 ? (
               <ChatMarkdown content={message.content} />
             ) : (
@@ -82,7 +82,7 @@ export function ChatAssistantTurn({
                 scrollAnchor={message.id === STREAMING_ID}
               >
                 <div className="flex w-full min-w-0 justify-start">
-                  <div className="max-w-[88%] rounded-soft border border-border bg-muted/40 px-3 py-2 text-sm text-foreground">
+                  <div className="max-w-[88%] rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-foreground">
                     <ChatMarkdown content={part.content} />
                   </div>
                 </div>

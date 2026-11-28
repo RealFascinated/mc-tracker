@@ -1,15 +1,16 @@
+import { DashboardTimeControls } from "@/components/dashboard/controls/time-controls";
 import { useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
 
 import { ServerPlayersChart } from "@/components/dashboard/charts/server-players-chart";
 import { ServerIdentityHeader } from "@/components/dashboard/server/identity-header";
-import { Toggle } from "@/components/ui/toggle";
+import { DashboardCard } from "@/components/dashboard/cards/card";
+import { DashboardCardHeader } from "@/components/dashboard/cards/card-header";
+import { OverlayToggleGroup } from "@/components/dashboard/controls/overlay-toggle-group";
 import { NotFoundPage } from "@/components/not-found-page";
 import { MetricChartsScope } from "@/components/metrics/metric-charts-scope";
 import { useMetricTimeWindowControls } from "@/hooks/metrics/use-metric-time-window-controls";
-import { useMetricTimeWindowLinkSearch } from "@/hooks/metrics/use-metric-time-window-link-search";
 import { ensureQueryOrNotFound } from "@/lib/api/ensure-query-or-not-found";
 import { serverQueryOptions } from "@/lib/api/servers.queries";
 import { withDashboardEntityQuery } from "@/lib/dashboard/entity-query";
@@ -51,7 +52,6 @@ function ServerDetailPage() {
     to: searchTo,
   } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const timeWindowSearch = useMetricTimeWindowLinkSearch();
   const { refreshIntervalMs } = useDashboardRefresh();
   const initialServer = Route.useLoaderData();
 
@@ -66,54 +66,62 @@ function ServerDetailPage() {
     ),
   );
 
-  const { timeWindow, handleZoomToRange } = useMetricTimeWindowControls(
+  const {
+    timeWindow,
+    handleZoomToRange,
+    setPresetTimeRange,
+    setCustomTimeRange,
+  } = useMetricTimeWindowControls(
     { range: searchRange, from: searchFrom, to: searchTo },
     navigate,
   );
 
   return (
     <main className="dashboard-shell server-detail-page">
-      <Link
-        to="/servers"
-        search={timeWindowSearch}
-        className="server-detail-back inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" aria-hidden />
-        All servers
-      </Link>
-
-      <>
-        <ServerIdentityHeader server={server} layout="page" />
-      </>
+      <ServerIdentityHeader
+        server={server}
+        layout="page"
+        trailing={
+          <DashboardTimeControls
+            window={timeWindow}
+            onPresetChange={setPresetTimeRange}
+            onCustomChange={setCustomTimeRange}
+          />
+        }
+      />
 
       <MetricChartsScope window={timeWindow} onZoomToRange={handleZoomToRange}>
         <>
-          <section className="hero-chart-panel">
-            <div className="hero-chart-head">
-              <h2 className="section-label">Player history</h2>
-              <div className="flex items-center gap-1.5">
-                <Toggle
-                  pressed={showDailyAvg}
-                  onPressedChange={setShowDailyAvg}
-                  variant="outline"
-                  size="sm"
-                  className="data-[state=on]:border-monitor data-[state=on]:text-monitor dark:data-[state=on]:border-monitor dark:data-[state=on]:text-monitor data-[state=on]:font-semibold data-[state=off]:text-muted-foreground/60 data-[state=off]:border-input/60"
-                  aria-label="Toggle daily average"
-                >
-                  Daily avg
-                </Toggle>
-                <Toggle
-                  pressed={showWeeklyAvg}
-                  onPressedChange={setShowWeeklyAvg}
-                  variant="outline"
-                  size="sm"
-                  className="data-[state=on]:border-monitor data-[state=on]:text-monitor dark:data-[state=on]:border-monitor dark:data-[state=on]:text-monitor data-[state=on]:font-semibold data-[state=off]:text-muted-foreground/60 data-[state=off]:border-input/60"
-                  aria-label="Toggle weekly average"
-                >
-                  Weekly avg
-                </Toggle>
-              </div>
-            </div>
+          <DashboardCard className="hero-chart-panel">
+            <DashboardCardHeader
+              title="Player history"
+              subtitle="Players online over the selected period."
+              trailingAction={
+                <OverlayToggleGroup
+                  aria-label="Chart overlays"
+                  options={[
+                    {
+                      value: "daily",
+                      label: "Daily avg",
+                      color: "var(--chart-2)",
+                    },
+                    {
+                      value: "weekly",
+                      label: "Weekly avg",
+                      color: "var(--chart-3)",
+                    },
+                  ]}
+                  value={[
+                    ...(showDailyAvg ? ["daily"] : []),
+                    ...(showWeeklyAvg ? ["weekly"] : []),
+                  ]}
+                  onValueChange={(next) => {
+                    setShowDailyAvg(next.includes("daily"));
+                    setShowWeeklyAvg(next.includes("weekly"));
+                  }}
+                />
+              }
+            />
             <ServerPlayersChart
               serverId={server.id}
               window={timeWindow}
@@ -123,7 +131,7 @@ function ServerDetailPage() {
                 weeklyAvg: showWeeklyAvg,
               }}
             />
-          </section>
+          </DashboardCard>
         </>
       </MetricChartsScope>
     </main>

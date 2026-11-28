@@ -1,4 +1,4 @@
-import { SegmentedControl } from "@/components/ui/segmented-control";
+import { SegmentedToggleGroup } from "@/components/dashboard/controls/segmented-toggle-group";
 import { SERVER_PLATFORM_FILTER_OPTIONS } from "@/lib/api/platform";
 import type { ServerPlatformFilter } from "@/lib/api/platform";
 
@@ -14,7 +14,7 @@ export function ServerPlatformFilterToggle({
   className,
 }: ServerPlatformFilterToggleProps) {
   return (
-    <SegmentedControl
+    <SegmentedToggleGroup
       value={value}
       options={SERVER_PLATFORM_FILTER_OPTIONS}
       onValueChange={onValueChange}

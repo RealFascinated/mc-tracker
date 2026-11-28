@@ -37,8 +37,7 @@ export type ChartLayout = {
 
 const NORMAL_LAYOUT: ChartLayout = {
   density: "normal",
-  axisFont:
-    '12px "Geist Variable", Geist, ui-sans-serif, system-ui, sans-serif',
+  axisFont: '11px "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
   axisMinWidth: 48,
   axisGap: 8,
   xAxisHeight: 24,
@@ -54,8 +53,7 @@ const NORMAL_LAYOUT: ChartLayout = {
 
 const COMPACT_LAYOUT: ChartLayout = {
   density: "compact",
-  axisFont:
-    '10px "Geist Variable", Geist, ui-sans-serif, system-ui, sans-serif',
+  axisFont: '10px "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
   axisMinWidth: 30,
   axisGap: 4,
   xAxisHeight: 18,
@@ -165,20 +163,9 @@ function buildYScale(yRange?: ChartYRange, bidirectional = false): uPlot.Scale {
   };
 }
 
+/** Works with any CSS color (hex, oklch, var-resolved) since canvas understands color-mix. */
 function withAlpha(color: string, alpha: number): string {
-  if (!color.startsWith("#") || (color.length !== 7 && color.length !== 4)) {
-    return color;
-  }
-  if (color.length === 4) {
-    const r = color[1],
-      g = color[2],
-      b = color[3];
-    return `rgba(${Number.parseInt(`${r}${r}`, 16)}, ${Number.parseInt(`${g}${g}`, 16)}, ${Number.parseInt(`${b}${b}`, 16)}, ${alpha})`;
-  }
-  const r = Number.parseInt(color.slice(1, 3), 16);
-  const g = Number.parseInt(color.slice(3, 5), 16);
-  const b = Number.parseInt(color.slice(5, 7), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  return `color-mix(in srgb, ${color} ${Math.round(alpha * 100)}%, transparent)`;
 }
 
 function buildGradientFill(
@@ -195,9 +182,8 @@ function buildGradientFill(
     const baseY = u.valToPos(baseVal, scaleKey, true);
 
     const gradient = ctx.createLinearGradient(0, lineY, 0, baseY);
-    gradient.addColorStop(0, withAlpha(color, 0.35));
-    gradient.addColorStop(0.55, withAlpha(color, 0.12));
-    gradient.addColorStop(1, withAlpha(color, 0.02));
+    gradient.addColorStop(0, withAlpha(color, 0.28));
+    gradient.addColorStop(1, withAlpha(color, 0));
     return gradient;
   };
 }
@@ -326,9 +312,7 @@ function buildAxisConfig({
     font: layout.axisFont,
     gap: layout.axisGap,
     size: (_self, tickValues) => measureAxisWidth(tickValues, layout),
-    grid: showGrid
-      ? { stroke: gridColor, width: 1, dash: [3, 4] }
-      : { show: false },
+    grid: showGrid ? { stroke: gridColor, width: 1 } : { show: false },
     ticks: { show: false },
     border: { show: false },
     values,
@@ -343,7 +327,6 @@ export function buildUPlotOptions({
   seriesFormatters = [],
   xRange,
   seriesRenders = [],
-  stacked = false,
   bands,
   bidirectional = false,
   negated = [],
@@ -450,12 +433,8 @@ export function buildUPlotOptions({
                   },
                 }
               : {
-                  fill: strokeOnly
-                    ? "transparent"
-                    : stacked
-                      ? withAlpha(color, 0.35)
-                      : buildGradientFill(color),
-                  width: strokeOnly ? 2 : stacked ? 1 : 1.5,
+                  fill: strokeOnly ? "transparent" : buildGradientFill(color),
+                  width: 1.75,
                   points: { show: false },
                 }),
           spanGaps: false,
@@ -510,6 +489,15 @@ export function buildUPlotOptions({
     bands,
     cursor: {
       show: !compact,
+      y: false,
+      points: {
+        size: 8,
+        width: 2,
+        fill: readCssVar("--card"),
+        stroke: (_u, seriesIdx) =>
+          seriesColors?.[seriesIdx - 1] ??
+          colors[(seriesIdx - 1) % colors.length],
+      },
       drag: { x: xDrag, y: false, setScale: !xDrag },
       focus: {
         prox: seriesRenders.some((render) => render === "points") ? 40 : 24,

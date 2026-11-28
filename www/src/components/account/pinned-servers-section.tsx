@@ -102,7 +102,7 @@ function PinnedServerRow({ server }: { server: ServerListItem }) {
           transition,
         }}
         className={cn(
-          "flex items-center gap-2 rounded-soft border border-border bg-card px-2 py-2",
+          "flex items-center gap-2 rounded-lg border border-border bg-card px-2 py-2",
           isDragging && "z-10 opacity-90 shadow-sm",
         )}
       >
@@ -117,7 +117,7 @@ function PinnedServerRow({ server }: { server: ServerListItem }) {
           <Link
             to="/servers/$serverId"
             params={{ serverId: server.id }}
-            className="link-underline-animate link-underline-animate--primary block truncate text-sm font-medium text-foreground hover:text-monitor dark:hover:text-monitor"
+            className="link-underline-animate link-underline-animate--primary block truncate text-sm font-medium text-foreground hover:text-primary dark:hover:text-primary"
           >
             {server.name}
           </Link>
@@ -196,7 +196,7 @@ export function AccountPinnedServersSection() {
             Failed to load pinned servers.
           </p>
         ) : items.length === 0 ? (
-          <Empty className="rounded-soft border border-dashed border-border">
+          <Empty className="rounded-lg border border-dashed border-border">
             <EmptyHeader>
               <EmptyMedia>
                 <Pin className="text-muted-foreground size-8 stroke-1" />

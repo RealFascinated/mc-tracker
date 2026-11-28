@@ -127,7 +127,7 @@ export function TrackerChatComposer({
         />
         <Button
           type="button"
-          variant={isStreaming ? "destructive" : "brand"}
+          variant={isStreaming ? "destructive" : "default"}
           size="icon"
           className="size-10 shrink-0"
           disabled={!isStreaming && (quotaExceeded || !input.trim())}

@@ -49,7 +49,7 @@ export function ChatSuggestions({
       size="sm"
       disabled={disabled}
       onClick={() => onPick(suggestion)}
-      className="h-auto whitespace-normal rounded-soft border-border bg-card px-3 py-1.5 text-center text-xs font-normal hover:bg-muted dark:border-border dark:bg-card dark:hover:bg-muted"
+      className="h-auto whitespace-normal rounded-lg border-border bg-card px-3 py-1.5 text-center text-xs font-normal hover:bg-muted dark:border-border dark:bg-card dark:hover:bg-muted"
     >
       {suggestion}
     </Button>

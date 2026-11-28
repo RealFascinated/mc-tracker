@@ -132,14 +132,14 @@ function SignupPage() {
             </div>
             <Button
               type="submit"
-              variant="brand"
+              variant="default"
               disabled={!signUpEnabled || isSubmitting}
             >
               {isSubmitting ? "Creating account…" : "Create account"}
             </Button>
             <p className="text-center text-sm text-muted-foreground">
               Already have an account?{" "}
-              <Link to="/login" className="text-monitor dark:text-monitor">
+              <Link to="/login" className="text-primary dark:text-primary">
                 Sign in
               </Link>
             </p>

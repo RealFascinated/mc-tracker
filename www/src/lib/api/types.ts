@@ -3,9 +3,15 @@ type PeakPlayersRecord = {
   timestamp: number;
 };
 
+export type PlayersMonthPeak = {
+  value: number;
+  timestamp: string;
+};
+
 export type PlayersPeakSummary = {
   players24h: number | null;
   players7d: number | null;
+  playersMonth: PlayersMonthPeak | null;
 };
 
 export type EntityPeakStats = {

@@ -6,8 +6,8 @@ import type { ChartSeriesRender } from "@/lib/metrics/series";
 import {
   CHART_EVENT_ANNOTATION_TOOLTIP_SUPPRESS_PX,
   findNearestChartEventAnnotation,
-  type ChartEventAnnotation,
 } from "@/lib/metrics/chart-event-annotations";
+import type { ChartEventAnnotation } from "@/lib/metrics/chart-event-annotations";
 import { formatPercentValue, formatTooltipTimestamp } from "@/lib/formatter";
 
 const TOOLTIP_PADDING = 8;
@@ -160,9 +160,9 @@ function renderTooltipRow(
     : "truncate text-muted-foreground";
   return (
     `<div class="flex items-center gap-2 py-0.5">` +
-    `<span class="size-2 shrink-0 rounded-full" style="background:${entry.color}"></span>` +
+    `<span class="size-2.5 shrink-0 rounded-[3px]" style="background:${entry.color}"></span>` +
     `<span class="${labelClass}">${entry.label}</span>` +
-    `<span class="ml-auto pl-3 font-semibold whitespace-nowrap tabular-nums">${formatted}</span>` +
+    `<span class="ml-auto pl-4 font-mono font-medium whitespace-nowrap tabular-nums">${formatted}</span>` +
     `</div>`
   );
 }
@@ -408,7 +408,7 @@ export function createCursorTooltipHandler({
       if (cursorTop != null) {
         const scaleKey = u.series[1]?.scale ?? "y";
         const hoverValue = u.posToVal(cursorTop, scaleKey);
-        if (hoverValue != null && isFinite(hoverValue)) {
+        if (isFinite(hoverValue)) {
           for (let si = 1; si < data.length; si++) {
             const seriesVal = (data[si] as Array<number | null>)[idx] ?? 0;
             const prevVal =
@@ -457,7 +457,7 @@ export function createCursorTooltipHandler({
     }
 
     tooltip.innerHTML =
-      `<div class="mb-1 font-medium">${formatTooltipTimestamp(timestamp, rangeSeconds)}</div>` +
+      `<div class="mb-1.5 font-mono text-[11px] text-muted-foreground">${formatTooltipTimestamp(timestamp, rangeSeconds)}</div>` +
       rows.join("");
 
     const plotTop = chartRect.top + u.bbox.top;
@@ -494,11 +494,11 @@ function applyChartTooltipTheme(
 ): void {
   const isDark = theme === "dark";
   tooltip.className = [
-    "pointer-events-none fixed z-50 rounded-snug border px-2.5 py-2 text-xs shadow-md",
+    "pointer-events-none fixed z-50 rounded-lg border px-3 py-2.5 text-xs shadow-lg",
     useColumnLayout ? "" : "max-w-xs",
     isDark
       ? "border-border bg-popover text-popover-foreground"
-      : "border-border bg-card text-foreground",
+      : "border-border bg-popover text-popover-foreground",
   ]
     .filter(Boolean)
     .join(" ");

@@ -94,7 +94,7 @@ export function SettingsField({
     return (
       <div
         className={cn(
-          "flex items-start justify-between gap-4 rounded-snug border border-border bg-muted/20 px-4 py-3",
+          "flex items-start justify-between gap-4 rounded-md border border-border bg-muted/20 px-4 py-3",
           className,
         )}
       >

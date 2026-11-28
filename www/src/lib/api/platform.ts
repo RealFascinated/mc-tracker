@@ -11,7 +11,6 @@ export type ServerPlatformOption = {
   badgeClassName: string;
   mcutilsSlug: "java" | "bedrock";
   summaryField: "playersPc" | "playersPe";
-  statsLabelClassName: string;
   emptyFiltered: string;
   emptyFilteredHint: string;
 };
@@ -24,7 +23,6 @@ export const SERVER_PLATFORM_OPTIONS: ReadonlyArray<ServerPlatformOption> = [
     badgeClassName: "server-platform-badge-java",
     mcutilsSlug: "java",
     summaryField: "playersPc",
-    statsLabelClassName: "text-platform-java",
     emptyFiltered: "No Java servers to show.",
     emptyFilteredHint: "Switch to All or Bedrock, or track a Java server.",
   },
@@ -35,7 +33,6 @@ export const SERVER_PLATFORM_OPTIONS: ReadonlyArray<ServerPlatformOption> = [
     badgeClassName: "server-platform-badge-bedrock",
     mcutilsSlug: "bedrock",
     summaryField: "playersPe",
-    statsLabelClassName: "text-platform-bedrock",
     emptyFiltered: "No Bedrock servers to show.",
     emptyFilteredHint: "Switch to All or Java, or track a Bedrock server.",
   },

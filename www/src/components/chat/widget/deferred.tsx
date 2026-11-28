@@ -2,7 +2,11 @@ import { lazy, Suspense, useState } from "react";
 import { MessageCircleIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "cnfast";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 const TrackerChatWidget = lazy(() =>
   import("@/components/chat/widget/widget").then((mod) => ({
@@ -19,18 +23,21 @@ export function DeferredChatWidget() {
 
   if (!open) {
     return (
-      <Button
-        type="button"
-        variant="brand"
-        size="icon-lg"
-        className={cn(
-          "fixed right-4 bottom-4 z-50 size-12 rounded-full shadow-lg ring-2 ring-background transition-all duration-200",
-        )}
-        aria-label="Open chat"
-        onClick={() => setOpen(true)}
-      >
-        <MessageCircleIcon className="size-5" />
-      </Button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-lg"
+            className="fixed right-6 bottom-6 z-50 size-12 rounded-full bg-foreground text-background transition-colors hover:bg-foreground/90 hover:text-background"
+            aria-label="Open chat"
+            onClick={() => setOpen(true)}
+          >
+            <MessageCircleIcon className="size-5" aria-hidden />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="left">Chat</TooltipContent>
+      </Tooltip>
     );
   }
 

@@ -1,13 +1,6 @@
-import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type MouseEvent as ReactMouseEvent,
-} from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { MouseEvent as ReactMouseEvent, RefObject } from "react";
 import type uPlot from "uplot";
-import type { RefObject } from "react";
 import "uplot/dist/uPlot.min.css";
 
 import type {
@@ -31,11 +24,13 @@ import { useDashboardRefreshEpoch } from "@/hooks/use-dashboard-refresh";
 import { cn } from "cnfast";
 import { useTheme } from "@/hooks/use-theme";
 import { useMetricChartInstance } from "@/hooks/metrics/use-metric-chart-instance";
-import type { ChartEventAnnotation } from "@/lib/metrics/chart-event-annotations";
 import {
   findHoveredChartEventAnnotations,
   getChartEventAnnotationColor,
-  type ChartEventAnnotationHover,
+} from "@/lib/metrics/chart-event-annotations";
+import type {
+  ChartEventAnnotation,
+  ChartEventAnnotationHover,
 } from "@/lib/metrics/chart-event-annotations";
 
 export type MetricChartMode = "line" | "stack";
@@ -421,7 +416,7 @@ function MetricChart({
         <div
           ref={annotationTooltipRef}
           className={cn(
-            "fixed z-[60] max-h-48 max-w-[18rem] -translate-x-1/2 -translate-y-1/2 overscroll-contain overflow-y-auto rounded-snug border border-border bg-popover px-2.5 py-1.5 text-xs font-medium leading-snug text-popover-foreground shadow-lg",
+            "fixed z-[60] max-h-48 max-w-[18rem] -translate-x-1/2 -translate-y-1/2 overscroll-contain overflow-y-auto rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs font-medium leading-snug text-popover-foreground shadow-lg",
             annotationHover.annotations.length > 1 && "pointer-events-auto",
           )}
           style={{

@@ -72,7 +72,7 @@ function AuthForm() {
           onChange={(event) => setPassword(event.target.value)}
         />
       </div>
-      <Button type="submit" variant="brand" disabled={isSubmitting}>
+      <Button type="submit" variant="default" disabled={isSubmitting}>
         {isSubmitting ? "Signing in…" : "Sign in"}
       </Button>
     </form>

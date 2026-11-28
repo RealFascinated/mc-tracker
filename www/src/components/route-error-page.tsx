@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { pageTitle } from "@/lib/page-title";
 
 type RouteErrorPageProps = {
-  error: Error;
+  error: unknown;
   reset?: () => void;
 };
 
