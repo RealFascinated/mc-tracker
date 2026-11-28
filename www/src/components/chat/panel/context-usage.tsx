@@ -33,7 +33,7 @@ function categories(usage: ChatTokenUsage): Category[] {
       {
         key: "used",
         label: "Used",
-        color: "bg-foreground/70",
+        color: "bg-background/70",
         tokens: usage.promptTokens,
       },
     ];
@@ -81,11 +81,11 @@ function LegendRow({
   return (
     <li className="flex items-center gap-2">
       <span className={cn("size-2 shrink-0 rounded-sm", color)} />
-      <span className="text-popover-foreground">{label}</span>
-      <span className="ml-auto tabular-nums text-popover-foreground">
+      <span className="text-background">{label}</span>
+      <span className="ml-auto tabular-nums text-background">
         {formatCompactNumber(tokens)}
       </span>
-      <span className="w-9 text-right tabular-nums text-muted-foreground">
+      <span className="w-9 text-right tabular-nums text-background/60">
         {Math.round((tokens / max) * 100)}%
       </span>
     </li>
@@ -107,8 +107,8 @@ function ContextUsageTooltip({ usage }: { usage: ChatTokenUsage }) {
   return (
     <div className="w-72 text-xs">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="font-medium text-popover-foreground">Context</span>
-        <span className="tabular-nums text-muted-foreground">
+        <span className="font-medium text-background">Context</span>
+        <span className="tabular-nums text-background/60">
           {formatCompactNumber(usage.promptTokens)} /{" "}
           {formatCompactNumber(usage.contextMax)} · {pct}%
         </span>
@@ -120,7 +120,7 @@ function ContextUsageTooltip({ usage }: { usage: ChatTokenUsage }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct}
-        className="relative mt-2.5 flex h-2 gap-px overflow-hidden rounded-full bg-foreground/10"
+        className="relative mt-2.5 flex h-2 gap-px overflow-hidden rounded-full bg-background/20"
       >
         {cats
           .filter((c) => c.tokens > 0)
@@ -135,7 +135,7 @@ function ContextUsageTooltip({ usage }: { usage: ChatTokenUsage }) {
       {compactAt !== undefined ? (
         <div className="relative h-0">
           <div
-            className="absolute -top-2.5 h-3 w-px bg-foreground/60"
+            className="absolute -top-2.5 h-3 w-px bg-background/70"
             style={{ left: `${Math.min(compactAt / max, 1) * 100}%` }}
           />
         </div>
@@ -152,7 +152,7 @@ function ContextUsageTooltip({ usage }: { usage: ChatTokenUsage }) {
           />
         ))}
         <LegendRow
-          color="bg-foreground/10"
+          color="bg-background/20"
           label="Free space"
           tokens={free}
           max={max}
