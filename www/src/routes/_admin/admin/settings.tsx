@@ -154,7 +154,6 @@ function AdminSettingsPage() {
     >
       <PageHeader
         title="Settings"
-        description="Configure how the tracker runs — metrics, pinging, chat, and access."
         actions={
           <Button
             type="submit"

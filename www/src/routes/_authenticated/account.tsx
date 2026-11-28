@@ -124,7 +124,6 @@ function AccountPage() {
     <>
       <PageHeader
         title="Account"
-        description="Manage your profile, chat assistant, and pinned servers."
       />
 
       <div className="flex max-w-2xl flex-col gap-6">

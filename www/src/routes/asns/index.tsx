@@ -151,7 +151,6 @@ function AsnsPage() {
         <main className="dashboard-shell">
           <PageHeader
             title="Networks"
-            description="Players grouped by hosting network."
             actions={
               <DashboardTimeControls
                 window={timeWindow}

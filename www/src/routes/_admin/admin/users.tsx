@@ -76,7 +76,7 @@ function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Users" description="Manage user accounts." />
+      <PageHeader title="Users" />
 
       <Table>
         <TableHeader>

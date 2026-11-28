@@ -91,7 +91,6 @@ function ComparePage() {
     <main className="dashboard-shell compare-page">
       <PageHeader
         title="Compare servers"
-        description="Overlay player counts for up to several servers."
         actions={
           <DashboardTimeControls
             window={timeWindow}

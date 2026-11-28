@@ -171,7 +171,6 @@ function AdminSuggestionsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Suggestions"
-        description="Review server suggestions submitted by users."
       />
 
       <section className="app-shell-section">

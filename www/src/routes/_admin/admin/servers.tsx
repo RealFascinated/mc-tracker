@@ -240,7 +240,6 @@ function AdminServersPage() {
     <>
       <PageHeader
         title="Servers"
-        description="Add and manage Minecraft servers tracked by this instance."
       />
 
       <div className="flex flex-col gap-6">
