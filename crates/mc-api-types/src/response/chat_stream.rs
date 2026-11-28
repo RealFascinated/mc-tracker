@@ -7,13 +7,26 @@ pub struct ChatTokenUsage {
     pub completion_tokens: u32,
     pub context_max: u32,
     pub turn_total_tokens: u32,
-    pub session_total_tokens: u64,
+    pub compact_at: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub breakdown: Option<ChatTokenBreakdown>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cached_tokens: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cache_write_tokens: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reasoning_tokens: Option<u32>,
+}
+
+/// Estimated split of `prompt_tokens`, scaled so the parts sum to the provider-reported total.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatTokenBreakdown {
+    pub system: u32,
+    pub tools: u32,
+    pub summary: u32,
+    pub messages: u32,
+    pub tool_results: u32,
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -25,7 +25,7 @@ pub use self::auth::{ChatQuota, LoginResponse, MeResponse};
 pub use self::chat_session::{
     ChatSessionDetailResponse, ChatSessionListItem, ChatSessionListResponse, ChatSessionTurn,
 };
-pub use self::chat_stream::{ChatStreamEvent, ChatTokenUsage, ChatToolCallRecord};
+pub use self::chat_stream::{ChatStreamEvent, ChatTokenBreakdown, ChatTokenUsage, ChatToolCallRecord};
 pub use self::error::{ApiError, ApiErrorCode, ErrorTarget, PartialError};
 pub use self::health::HealthResponse;
 pub use self::insights::{

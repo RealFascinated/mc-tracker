@@ -197,7 +197,6 @@ async fn post_chat(
             tail_seqs: tail_turns.iter().map(|t| t.seq).collect(),
         })),
         context_server: body.context_server,
-        session_tokens_used: session_usage.tokens_used,
         last_turn_prompt_tokens: if session_usage.last_prompt_tokens > 0 {
             Some(session_usage.last_prompt_tokens)
         } else {

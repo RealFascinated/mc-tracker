@@ -17,7 +17,6 @@ pub struct AgentChatRequest {
     pub history: Vec<ChatMessage>,
     pub summary_store: Option<Arc<dyn SummaryStore>>,
     pub context_server: Option<ChatContextServer>,
-    pub session_tokens_used: u64,
     pub last_turn_prompt_tokens: Option<u32>,
 }
 

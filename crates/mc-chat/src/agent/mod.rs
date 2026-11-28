@@ -1,4 +1,4 @@
-mod compaction;
+pub(crate) mod compaction;
 mod context;
 mod followup;
 mod runner;

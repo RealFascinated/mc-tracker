@@ -88,7 +88,7 @@ pub async fn run_unified_agent(
     let (mut messages, built_truncated) = ContextBuilder::build_prompt_messages(&config, &request);
     let context_truncated = built_truncated || compacted;
     let mut tool_trace = Vec::new();
-    let mut turn_usage = TurnUsageAccumulator::new(request.session_tokens_used);
+    let mut turn_usage = TurnUsageAccumulator::default();
     let mut recovery_used = false;
 
     tracing::info!(
@@ -104,6 +104,7 @@ pub async fn run_unified_agent(
         }
         check_timeout(started, config.timeout)?;
 
+        turn_usage.record_prompt(&messages, &tool_defs);
         let (content, streamed, tool_calls, finish_reason) = stream_with_tools(
             llm.as_ref(),
             &config,
@@ -444,7 +445,6 @@ fn log_context_usage(
         prompt_tokens = prompt,
         completion_tokens = usage.completion_tokens,
         turn_total_tokens = usage.turn_total_tokens,
-        session_total_tokens = usage.session_total_tokens,
         cached_tokens = usage.cached_tokens,
         cache_write_tokens = usage.cache_write_tokens,
         reasoning_tokens = usage.reasoning_tokens,
@@ -643,8 +643,7 @@ mod tests {
             summary: None,
             summary_store: None,
             context_server: None,
-            session_tokens_used: 0,
-            last_turn_prompt_tokens: None,
+                        last_turn_prompt_tokens: None,
         };
         run_unified_agent(
             llm,
@@ -698,8 +697,7 @@ mod tests {
             summary: None,
             summary_store: None,
             context_server: None,
-            session_tokens_used: 0,
-            last_turn_prompt_tokens: None,
+                        last_turn_prompt_tokens: None,
         };
         run_unified_agent(
             llm,
@@ -740,8 +738,7 @@ mod tests {
             summary: None,
             summary_store: None,
             context_server: None,
-            session_tokens_used: 0,
-            last_turn_prompt_tokens: None,
+                        last_turn_prompt_tokens: None,
         };
         let result = run_unified_agent(
             llm,

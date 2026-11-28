@@ -97,6 +97,52 @@ pub fn estimate_prompt_tokens(
         .saturating_add(estimate_text_tokens(new_message) + MESSAGE_OVERHEAD_TOKENS)
 }
 
+/// Prompt size above which compaction triggers.
+pub fn compact_threshold(config: &AgentConfig) -> u32 {
+    percent(available_budget(config), TRIGGER_PCT)
+}
+
+/// Estimated tokens of an assembled prompt, split by category.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PromptEstimate {
+    pub system: u32,
+    pub tools: u32,
+    pub summary: u32,
+    pub messages: u32,
+    pub tool_results: u32,
+}
+
+/// Splits an assembled prompt (as built by `ContextBuilder::build_prompt_messages`, plus any
+/// tool rounds) into categories. System messages: the first is the system prompt, later ones
+/// are the compaction summary.
+pub fn estimate_prompt_breakdown(
+    messages: &[ChatMessage],
+    tool_defs: &[ToolDefinition],
+) -> PromptEstimate {
+    let mut out = PromptEstimate {
+        tools: serde_json::to_string(tool_defs)
+            .map(|json| estimate_text_tokens(&json))
+            .unwrap_or(0),
+        ..Default::default()
+    };
+    let mut seen_system = false;
+    for message in messages {
+        let tokens = estimate_message_tokens(message);
+        match message.role {
+            MessageRole::System if !seen_system => {
+                seen_system = true;
+                out.system = out.system.saturating_add(tokens);
+            }
+            MessageRole::System => out.summary = out.summary.saturating_add(tokens),
+            MessageRole::Tool => out.tool_results = out.tool_results.saturating_add(tokens),
+            MessageRole::User | MessageRole::Assistant => {
+                out.messages = out.messages.saturating_add(tokens)
+            }
+        }
+    }
+    out
+}
+
 pub fn should_compact(estimated_prompt: u32, budget: u32) -> bool {
     budget > 0 && u64::from(estimated_prompt) * 100 > u64::from(budget) * TRIGGER_PCT
 }
@@ -245,6 +291,28 @@ mod tests {
     /// Each message is 4 overhead + 10 tokens = 14.
     fn m(role: MessageRole) -> ChatMessage {
         msg(role, &"x".repeat(40))
+    }
+
+    #[test]
+    fn breakdown_matches_prompt_estimate() {
+        let msg = |role, text: &str| ChatMessage {
+            role,
+            content: Some(text.to_string()),
+            tool_calls: None,
+            tool_call_id: None,
+        };
+        let messages = vec![
+            msg(MessageRole::System, "system prompt"),
+            msg(MessageRole::System, "summary"),
+            msg(MessageRole::User, "hello"),
+            msg(MessageRole::Tool, "result data"),
+        ];
+        let est = estimate_prompt_breakdown(&messages, &[]);
+        assert!(est.system > 0 && est.summary > 0 && est.messages > 0 && est.tool_results > 0);
+        assert_eq!(
+            est.system + est.tools + est.summary + est.messages + est.tool_results,
+            messages.iter().map(estimate_message_tokens).sum::<u32>() + est.tools
+        );
     }
 
     #[test]
