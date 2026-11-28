@@ -10,11 +10,20 @@ pub struct PeakPlayersRecord {
     pub timestamp: i64,
 }
 
+/// Highest total players in the current UTC calendar month, plus when it occurred.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayersMonthPeak {
+    pub value: f64,
+    pub timestamp: String,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayersPeakSummary {
     pub players_24h: Option<f64>,
     pub players_7d: Option<f64>,
+    pub players_month: Option<PlayersMonthPeak>,
 }
 
 #[derive(Debug, Clone, Serialize)]

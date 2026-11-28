@@ -36,7 +36,15 @@ async fn mount_vm_mocks(vm: &MockServer, server_id: Uuid) {
     let peak_24h = peak_players_24h("production");
     let peak_7d = peak_players_7d("production");
     let peak_24h_by_server = mc_insights::peak_players_24h_by_server("production");
+    let month_series = mc_insights::peak_players_month_query("production");
     let fine_series = player_count_series("production", &server_id.to_string());
+
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    let month_start = mc_insights::current_month_start(now).unwrap();
+    let month_peak_at = month_start + 300;
 
     Mock::given(method("GET"))
         .and(query_param("query", peak_24h.as_str()))
@@ -69,6 +77,23 @@ async fn mount_vm_mocks(vm: &MockServer, server_id: Uuid) {
             "data": {
                 "resultType": "vector",
                 "result": []
+            }
+        })))
+        .mount(vm)
+        .await;
+
+    Mock::given(method("GET"))
+        .and(query_param("query", month_series.as_str()))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "status": "success",
+            "data": {
+                "resultType": "matrix",
+                "result": [{
+                    "values": [
+                        [month_start as f64, "2500"],
+                        [month_peak_at as f64, "2900"]
+                    ]
+                }]
             }
         })))
         .mount(vm)

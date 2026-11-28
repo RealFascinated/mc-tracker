@@ -508,6 +508,7 @@ mod tests {
                     peaks: mc_api_types::PlayersPeakSummary {
                         players_24h: None,
                         players_7d: None,
+                        players_month: None,
                     },
                 },
                 servers: vec![server],

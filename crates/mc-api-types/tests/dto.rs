@@ -8,13 +8,30 @@ use mc_api_types::response::auth::{LoginResponse, MeResponse};
 use mc_api_types::response::settings::{SettingResponse, SettingsListResponse};
 use mc_api_types::{
     ApiError, ApiErrorCode, EntityPeakStats, ErrorTarget, HealthResponse, PartialError,
-    ServerListItemResponse, ServerStatus,
+    PlayersMonthPeak, PlayersPeakSummary, ServerListItemResponse, ServerStatus,
 };
 
 #[test]
 fn health_response_serializes_camel_case() {
     let json = serde_json::to_string(&HealthResponse::ok(true, true)).unwrap();
     assert_eq!(json, r#"{"status":"ok","db":true,"maxmind":true}"#);
+}
+
+#[test]
+fn peak_summary_serializes_month_peak_value_and_timestamp() {
+    let summary = PlayersPeakSummary {
+        players_24h: Some(1500.0),
+        players_7d: Some(2800.0),
+        players_month: Some(PlayersMonthPeak {
+            value: 2900.0,
+            timestamp: "2026-11-15T13:45:00Z".into(),
+        }),
+    };
+    let json = serde_json::to_string(&summary).unwrap();
+    assert_eq!(
+        json,
+        r#"{"players24h":1500.0,"players7d":2800.0,"playersMonth":{"value":2900.0,"timestamp":"2026-11-15T13:45:00Z"}}"#
+    );
 }
 
 #[test]

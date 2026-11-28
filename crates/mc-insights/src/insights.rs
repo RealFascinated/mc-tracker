@@ -4,11 +4,12 @@ use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use chrono::{DateTime, SecondsFormat};
 use mc_api_types::{
-    AsnTimeseriesResponse, ServerTimeseriesResponse, ServersCompareTimeseriesItem,
-    ServersCompareTimeseriesResponse, TimeseriesLanes,
+    AsnTimeseriesResponse, PlayersMonthPeak, ServerTimeseriesResponse,
+    ServersCompareTimeseriesItem, ServersCompareTimeseriesResponse, TimeseriesLanes,
 };
 use tokio::sync::RwLock;
 use tracing::warn;
@@ -16,16 +17,17 @@ use uuid::Uuid;
 
 use crate::catalog::{AsnPeakKey, ServerCatalog};
 use crate::core::{
-    build_per_server_players_query, compare_servers_chart, fetch_asn_lane, fetch_server_lane,
-    fetch_total_lane, fetch_total_lane_by_type, lane_to_timeseries_lanes, parse_chart_epochs,
-    PlayersResolution,
+    build_per_server_players_query, compare_servers_chart, current_month_start, fetch_asn_lane,
+    fetch_server_lane, fetch_total_lane, fetch_total_lane_by_type, lane_to_timeseries_lanes,
+    parse_chart_epochs, PlayersResolution,
 };
 use crate::error::InsightsError;
 use crate::metric::AlignedLane;
 use crate::metric::{
     avg_trend_by_server, labels, peak_players_24h, peak_players_24h_by_asn,
-    peak_players_24h_by_server, peak_players_7d, LabeledInstantValue, PlayerCountEntry,
-    PlayerCountRegistry, VmPushClient, VmQueryBuilder, VmQueryClient, VmRangeQuery,
+    peak_players_24h_by_server, peak_players_7d, peak_players_month_query, LabeledInstantValue,
+    PlayerCountEntry, PlayerCountRegistry, VmPushClient, VmQueryBuilder, VmQueryClient,
+    VmRangeQuery,
 };
 
 const PEAK_CACHE_TTL: Duration = Duration::from_secs(5);
@@ -35,6 +37,11 @@ const KEY_PEAKS_24H_BY_SERVER: &str = "peaks_24h_by_server_id";
 const KEY_PEAKS_24H_BY_ASN: &str = "peaks_24h_by_asn_key";
 const KEY_PEAK_PLAYERS_24H: &str = "peak_players_24h";
 const KEY_PEAK_PLAYERS_7D: &str = "peak_players_7d";
+const KEY_PEAK_PLAYERS_MONTH: &str = "peak_players_month";
+
+/// Step used to sample the month for the peak, keeping payload and load small
+/// while locating the peak to within five minutes.
+const MONTH_PEAK_STEP_SECS: u64 = 5 * 60;
 const KEY_TRENDS_BY_SERVER: &str = "trends_by_server_id";
 
 /// One server's 24h/7d/30d average trend percentages; each is `None` when the
@@ -213,6 +220,40 @@ impl Insights {
                 self.scalar(&peak_players_7d(self.environment())),
             )
             .await
+    }
+
+    /// Highest total players since 00:00 UTC on the first of the current month,
+    /// with the sample timestamp. Sampled in one cached range query.
+    pub async fn peak_players_month(&self) -> Option<PlayersMonthPeak> {
+        (*self
+            .cached(KEY_PEAK_PLAYERS_MONTH, PEAK_CACHE_TTL, self.month_peak())
+            .await)
+            .clone()
+    }
+
+    async fn month_peak(&self) -> Option<PlayersMonthPeak> {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs() as i64;
+        let from = current_month_start(now)?;
+        let query = VmRangeQuery::builder()
+            .promql(peak_players_month_query(self.environment()))
+            .set_from(from)
+            .set_to(now)
+            .step(Duration::from_secs(MONTH_PEAK_STEP_SECS))
+            .build()
+            .map_err(|err| warn!(error = %err, "metrics month peak query build failed"))
+            .ok()?;
+        let lane = match self.lane(&query).await {
+            Ok(lane) => lane,
+            Err(err) => {
+                warn!(error = %err, "metrics month peak query execute failed");
+                return None;
+            }
+        };
+        let (timestamp, value) = peak_point(&lane)?;
+        Some(PlayersMonthPeak {
+            value,
+            timestamp: iso8601_utc(timestamp)?,
+        })
     }
 
     /// Returns per-server trend percentages for 24h, 7d, and 30d windows.
@@ -534,9 +575,68 @@ impl Insights {
     }
 }
 
+/// Highest finite sample in a lane, as a (timestamp, value) pair.
+fn peak_point(lane: &AlignedLane) -> Option<(i64, f64)> {
+    let mut peak: Option<(i64, f64)> = None;
+    for (timestamp, value) in lane.timestamps.iter().zip(&lane.values) {
+        let Some(value) = *value else { continue };
+        if !value.is_finite() {
+            continue;
+        }
+        if peak.is_none_or(|(_, current)| value > current) {
+            peak = Some((*timestamp, value));
+        }
+    }
+    peak
+}
+
+fn iso8601_utc(timestamp: i64) -> Option<String> {
+    DateTime::from_timestamp(timestamp, 0).map(|dt| dt.to_rfc3339_opts(SecondsFormat::Secs, true))
+}
+
 fn label_value(labels: &serde_json::Map<String, serde_json::Value>, key: &str) -> Option<String> {
     labels.get(key).map(|value| match value {
         serde_json::Value::String(text) => text.clone(),
         other => other.to_string(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn peak_point_picks_highest_finite_sample_and_its_timestamp() {
+        let lane = AlignedLane {
+            step_secs: 300,
+            timestamps: vec![1_709_251_200, 1_709_251_500, 1_709_251_800, 1_709_252_100],
+            values: vec![Some(10.0), None, Some(42.0), Some(42.0)],
+        };
+        assert_eq!(peak_point(&lane), Some((1_709_251_800, 42.0)));
+    }
+
+    #[test]
+    fn peak_point_is_none_for_empty_or_null_lane() {
+        let empty = AlignedLane {
+            step_secs: 300,
+            timestamps: vec![],
+            values: vec![],
+        };
+        assert_eq!(peak_point(&empty), None);
+
+        let nulls = AlignedLane {
+            step_secs: 300,
+            timestamps: vec![1_709_251_200],
+            values: vec![None],
+        };
+        assert_eq!(peak_point(&nulls), None);
+    }
+
+    #[test]
+    fn iso8601_utc_uses_second_precision_with_z_suffix() {
+        assert_eq!(
+            iso8601_utc(1_710_000_000).as_deref(),
+            Some("2024-03-09T16:00:00Z")
+        );
+    }
 }

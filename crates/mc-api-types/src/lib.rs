@@ -27,10 +27,10 @@ pub use response::{
     ChatStreamEvent, ChatTokenUsage, ChatToolCallRecord, EntityPeakStats, ErrorTarget,
     HealthResponse, IpLookupResponse, LoginResponse, MeResponse, MonitoredServerEventResponse,
     PartialError, PatchUserFlagsResponse, PeakPlayersRecord, PinnedServersListResponse,
-    PlayersPeakSummary, ServerListItemResponse, ServerSearchItemResponse, ServerStatus,
-    ServerSuggestionResponse, ServerSuggestionsListResponse, ServerTimeseriesResponse,
-    ServersCompareTimeseriesItem, ServersCompareTimeseriesResponse, ServersListResponse,
-    ServersSearchResponse, ServersSummaryResponse, SettingResponse, SettingsListResponse,
-    SuggestionAuthorResponse, TimeseriesLane, TimeseriesLanes,
+    PlayersMonthPeak, PlayersPeakSummary, ServerListItemResponse, ServerSearchItemResponse,
+    ServerStatus, ServerSuggestionResponse, ServerSuggestionsListResponse,
+    ServerTimeseriesResponse, ServersCompareTimeseriesItem, ServersCompareTimeseriesResponse,
+    ServersListResponse, ServersSearchResponse, ServersSummaryResponse, SettingResponse,
+    SettingsListResponse, SuggestionAuthorResponse, TimeseriesLane, TimeseriesLanes,
 };
 pub use validation::is_valid_email;

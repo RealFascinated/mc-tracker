@@ -166,9 +166,10 @@ impl ServerManager {
 
     pub async fn servers_summary_response(&self) -> ServersSummaryResponse {
         let summary = self.summary().await;
-        let (peak_players24h, peak_players_7d) = tokio::join!(
+        let (peak_players24h, peak_players_7d, peak_players_month) = tokio::join!(
             self.insights.peak_players_24h(),
             self.insights.peak_players_7d(),
+            self.insights.peak_players_month(),
         );
         ServersSummaryResponse {
             total_players: summary.total_players,
@@ -178,6 +179,7 @@ impl ServerManager {
             peaks: PlayersPeakSummary {
                 players_24h: peak_players24h,
                 players_7d: peak_players_7d,
+                players_month: peak_players_month,
             },
         }
     }
@@ -257,6 +259,7 @@ impl ServerManager {
                     peaks: PlayersPeakSummary {
                         players_24h: None,
                         players_7d: None,
+                        players_month: None,
                     },
                 },
                 servers,
@@ -405,9 +408,10 @@ impl ServerManager {
             }
         }
 
-        let (peak_players24h, peak_players_7d, peaks_24h) = tokio::join!(
+        let (peak_players24h, peak_players_7d, peak_players_month, peaks_24h) = tokio::join!(
             self.insights.peak_players_24h(),
             self.insights.peak_players_7d(),
+            self.insights.peak_players_month(),
             self.insights.peaks_24h_by_asn_key(),
         );
 
@@ -437,6 +441,7 @@ impl ServerManager {
                 peaks: PlayersPeakSummary {
                     players_24h: peak_players24h,
                     players_7d: peak_players_7d,
+                    players_month: peak_players_month,
                 },
             },
             asns,
@@ -499,6 +504,7 @@ impl ServerManager {
                 peaks: PlayersPeakSummary {
                     players_24h: asn_peak_24h,
                     players_7d: None,
+                    players_month: None,
                 },
             },
             servers,

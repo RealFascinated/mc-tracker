@@ -35,9 +35,9 @@ pub use self::server_suggestions::{
     ServerSuggestionResponse, ServerSuggestionsListResponse, SuggestionAuthorResponse,
 };
 pub use self::servers::{
-    EntityPeakStats, PeakPlayersRecord, PlayersPeakSummary, ServerListItemResponse,
-    ServerSearchItemResponse, ServerStatus, ServerTimeseriesResponse, ServersListResponse,
-    ServersSearchResponse, ServersSummaryResponse,
+    EntityPeakStats, PeakPlayersRecord, PlayersMonthPeak, PlayersPeakSummary,
+    ServerListItemResponse, ServerSearchItemResponse, ServerStatus, ServerTimeseriesResponse,
+    ServersListResponse, ServersSearchResponse, ServersSummaryResponse,
 };
 pub use self::settings::{SettingResponse, SettingsListResponse};
 pub use self::users::{AdminUser, AdminUsersListResponse, PatchUserFlagsResponse};

@@ -60,6 +60,12 @@ pub fn total_players_series(environment: &str) -> String {
     total_players_aggregate(environment)
 }
 
+/// PromQL for the monthly peak: total players, sampled across the current
+/// month with a coarse step so the max point's timestamp locates the peak.
+pub fn peak_players_month_query(environment: &str) -> String {
+    total_players_series(environment)
+}
+
 fn total_players_by_type_aggregate(environment: &str, platform_type: &str) -> String {
     let filtered = vector_selector(
         METRIC_PLAYER_COUNT,
@@ -126,6 +132,14 @@ mod tests {
         assert_eq!(
             query,
             r#"max by (id, type) (minecraft_server_player_count{environment="production",id="550e8400-e29b-41d4-a716-446655440000"})"#
+        );
+    }
+
+    #[test]
+    fn peak_players_month_query_matches_total_series_shape() {
+        assert_eq!(
+            peak_players_month_query("production"),
+            r#"sum(max by (id, type) (minecraft_server_player_count{environment="production"}))"#
         );
     }
 

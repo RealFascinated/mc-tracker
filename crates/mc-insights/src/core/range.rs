@@ -84,6 +84,12 @@ fn parse_bound(input: &str, now: i64, is_to: bool) -> Result<i64, InsightsError>
     )))
 }
 
+/// Epoch seconds at 00:00 UTC on the first day of the month containing `now`.
+pub fn current_month_start(now: i64) -> Option<i64> {
+    let dt = Utc.timestamp_opt(now, 0).single()?;
+    Some(month_start(dt))
+}
+
 fn month_start(dt: DateTime<Utc>) -> i64 {
     let naive = NaiveDate::from_ymd_opt(dt.year(), dt.month(), 1)
         .unwrap()
@@ -108,5 +114,12 @@ mod tests {
     #[test]
     fn rejects_shorter_than_seven_days() {
         assert!(parse_insights_range("2d", "now", NOW).is_err());
+    }
+
+    #[test]
+    fn current_month_start_is_first_day_at_midnight_utc() {
+        // 2024-03-09T16:00:00Z -> 2024-03-01T00:00:00Z
+        assert_eq!(current_month_start(1_710_000_000), Some(1_709_251_200));
+        assert_eq!(current_month_start(1_709_251_200), Some(1_709_251_200));
     }
 }

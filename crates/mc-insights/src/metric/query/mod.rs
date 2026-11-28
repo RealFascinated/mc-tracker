@@ -16,8 +16,8 @@ pub use range_query::VmRangeQuery;
 pub use series_align::align_samples_to_window;
 pub use server_queries::{
     avg_trend_by_server, peak_players_24h, peak_players_24h_by_server, peak_players_7d,
-    per_server_players_series, player_count_series, total_players_by_type_series,
-    total_players_series,
+    peak_players_month_query, per_server_players_series, player_count_series,
+    total_players_by_type_series, total_players_series,
 };
 #[allow(unused_imports)]
 pub(crate) use step_policy::step_for;
