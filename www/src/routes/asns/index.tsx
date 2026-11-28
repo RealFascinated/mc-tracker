@@ -1,8 +1,9 @@
 import { NavbarDock } from "@/components/layout/navbar-dock";
 import { DashboardTimeControls } from "@/components/dashboard/controls/time-controls";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { createStandardSchemaV1, useQueryStates } from "nuqs";
+import { useCallback, useMemo } from "react";
 
 import { AsnMetricsGrid } from "@/components/dashboard/grids/asn-metrics-grid";
 import { AsnSortMenu } from "@/components/dashboard/server/asn-sort-menu";
@@ -17,41 +18,31 @@ import { QueryErrorState } from "@/components/query-error-state";
 import { MetricChartsScope } from "@/components/metrics/metric-charts-scope";
 import { useMetricTimeWindowControls } from "@/hooks/metrics/use-metric-time-window-controls";
 import { useDashboardRefresh } from "@/hooks/use-dashboard-refresh";
-import { asnsQueryOptions } from "@/lib/api/asns.queries";
-import { serversQueryOptions } from "@/lib/api/servers.queries";
+import { asnsInfiniteQueryOptions } from "@/lib/api/asns.queries";
+import { serversSummaryQueryOptions } from "@/lib/api/servers.queries";
 import {
+  asnSortParsers,
   asnSortToSearchParams,
-  parseAsnSortFieldParam,
   resolveAsnSort,
-  sortAsnsBy,
 } from "@/lib/api/asn-sort";
-import type { AsnSort, AsnSortField } from "@/lib/api/asn-sort";
-import type { SortOrder } from "@/lib/api/server-sort";
-import { parseSortOrderParam } from "@/lib/api/server-sort";
+import type { AsnSort } from "@/lib/api/asn-sort";
 import { pageTitle } from "@/lib/page-title";
-import type { MetricTimeRange } from "@/lib/metrics/range";
-import { parseMetricTimeWindowSearch } from "@/lib/metrics/time-window";
+import { metricTimeWindowParsers } from "@/lib/metrics/time-window";
 
-const PAGE_SIZE = 24;
-
-type AsnsSearch = {
-  range?: MetricTimeRange;
-  from?: number;
-  to?: number;
-  sort?: AsnSortField;
-  order?: SortOrder;
+const asnsSearchParsers = {
+  ...metricTimeWindowParsers,
+  ...asnSortParsers,
 };
 
 export const Route = createFileRoute("/asns/")({
-  validateSearch: (search: Record<string, unknown>): AsnsSearch => ({
-    ...parseMetricTimeWindowSearch(search),
-    sort: parseAsnSortFieldParam(search.sort),
-    order: parseSortOrderParam(search.order),
+  validateSearch: createStandardSchemaV1(asnsSearchParsers, {
+    partialOutput: true,
   }),
-  loader: async ({ context: { queryClient } }) => {
+  loaderDeps: ({ search }) => ({ sort: resolveAsnSort(search) }),
+  loader: async ({ context: { queryClient }, deps }) => {
     await Promise.all([
-      queryClient.ensureQueryData(serversQueryOptions()),
-      queryClient.ensureQueryData(asnsQueryOptions()),
+      queryClient.ensureQueryData(serversSummaryQueryOptions()),
+      queryClient.ensureInfiniteQueryData(asnsInfiniteQueryOptions(deps.sort)),
     ]);
   },
   head: () => ({
@@ -62,14 +53,12 @@ export const Route = createFileRoute("/asns/")({
 
 function AsnsPage() {
   const { refreshIntervalMs } = useDashboardRefresh();
-  const {
-    range: searchRange,
-    from: searchFrom,
-    to: searchTo,
-    sort: urlSort,
-    order: urlOrder,
-  } = Route.useSearch();
-  const navigate = Route.useNavigate();
+  const [urlSort, setUrlSort] = useQueryStates(asnSortParsers, {
+    history: "replace",
+    scroll: false,
+  });
+
+  const asnSort = useMemo(() => resolveAsnSort(urlSort), [urlSort]);
 
   const {
     data: serversData,
@@ -78,67 +67,42 @@ function AsnsPage() {
     error: serversError,
     refetch: refetchServers,
   } = useQuery({
-    ...serversQueryOptions(),
+    ...serversSummaryQueryOptions(),
     refetchInterval: refreshIntervalMs === false ? false : refreshIntervalMs,
   });
   const {
     data: asnsData,
     isFetching: asnsFetching,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
     error: asnsError,
     refetch: refetchAsns,
-  } = useQuery({
-    ...asnsQueryOptions(),
+  } = useInfiniteQuery({
+    ...asnsInfiniteQueryOptions(asnSort),
     refetchInterval: refreshIntervalMs === false ? false : refreshIntervalMs,
   });
 
-  const asnSort = useMemo(
-    () => resolveAsnSort({ sort: urlSort, order: urlOrder }),
-    [urlOrder, urlSort],
+  const firstAsnPage = asnsData?.pages[0];
+  const visibleAsns = useMemo(
+    () => asnsData?.pages.flatMap((page) => page.asns) ?? [],
+    [asnsData?.pages],
   );
-  const sortedAsns = useMemo(
-    () => sortAsnsBy(asnsData?.asns ?? [], asnSort),
-    [asnSort, asnsData?.asns],
-  );
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const visibleAsns = sortedAsns.slice(0, visibleCount);
   const setAsnSort = useCallback(
     (sort: AsnSort) => {
-      const params = asnSortToSearchParams(sort);
-      void navigate({
-        search: (prev) => ({
-          ...prev,
-          sort: params.sort,
-          order: params.order,
-        }),
-        replace: true,
-        resetScroll: false,
-      });
+      void setUrlSort(asnSortToSearchParams(sort));
     },
-    [navigate],
+    [setUrlSort],
   );
-
-  useEffect(() => {
-    setVisibleCount(PAGE_SIZE);
-  }, [asnSort.field, asnSort.order]);
 
   const {
     timeWindow,
     handleZoomToRange,
     setPresetTimeRange,
     setCustomTimeRange,
-  } = useMetricTimeWindowControls(
-    { range: searchRange, from: searchFrom, to: searchTo },
-    navigate,
-  );
+  } = useMetricTimeWindowControls();
 
   const globalSummary = serversData?.summary;
-  const onlineServers = useMemo(
-    () =>
-      (serversData?.servers ?? []).filter(
-        (server) => server.status === "online",
-      ).length,
-    [serversData?.servers],
-  );
   const showPageLoading = serversPending && !globalSummary;
 
   function handleRetrySummary() {
@@ -152,8 +116,12 @@ function AsnsPage() {
   const loadMoreFooter = (
     <InfiniteScrollFooter
       shown={visibleAsns.length}
-      total={sortedAsns.length}
-      onLoadMore={() => setVisibleCount((count) => count + PAGE_SIZE)}
+      total={firstAsnPage?.total ?? 0}
+      onLoadMore={() => {
+        if (hasNextPage && !isFetchingNextPage) {
+          void fetchNextPage();
+        }
+      }}
     />
   );
 
@@ -189,7 +157,7 @@ function AsnsPage() {
           </div>
           <DashboardStatCards
             summary={globalSummary}
-            onlineServers={onlineServers}
+            onlineServers={serversData.onlineServers}
           />
 
           <MetricChartsScope
@@ -202,7 +170,7 @@ function AsnsPage() {
               scope="asns"
             />
 
-            {!asnsData ? (
+            {!firstAsnPage ? (
               asnsError ? (
                 <QueryErrorState
                   title="Couldn't load network groupings"
@@ -218,7 +186,7 @@ function AsnsPage() {
               <AsnMetricsGrid
                 asns={visibleAsns}
                 window={timeWindow}
-                trackedAsns={asnsData.summary.trackedAsns}
+                trackedAsns={firstAsnPage.summary.trackedAsns}
                 headerTrailing={
                   <AsnSortMenu value={asnSort} onValueChange={setAsnSort} />
                 }

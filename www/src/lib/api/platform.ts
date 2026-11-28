@@ -1,3 +1,5 @@
+import { parseAsStringLiteral } from "nuqs";
+
 const SERVER_PLATFORMS = ["PC", "PE"] as const;
 
 export type ServerPlatform = (typeof SERVER_PLATFORMS)[number];
@@ -103,14 +105,10 @@ export function comparePlatformWarning(
   return mixedPlatformCompareWarning(platforms);
 }
 
-export function parseServerPlatformFilterParam(
-  value: unknown,
-): ServerPlatformFilter | undefined {
-  if (value === "PC" || value === "PE") {
-    return value;
-  }
-  return undefined;
-}
+export const serverPlatformFilterParser = parseAsStringLiteral([
+  "all",
+  ...SERVER_PLATFORMS,
+] as const).withDefault("all");
 
 export function filterServersByPlatform<T extends { type: ServerPlatform }>(
   servers: T[],

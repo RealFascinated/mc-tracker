@@ -1,12 +1,18 @@
+import { parseAsString } from "nuqs";
+
 import { apiFetch } from "@/lib/api/client";
 import type {
   EntityPeakStats,
   PlayersSummaryBase,
   TimeseriesResponse,
 } from "@/lib/api/types";
+import type { AsnSort } from "@/lib/api/asn-sort";
 import type { ServerListItem } from "@/lib/api/servers";
 import { metricTimeWindowSearchParams } from "@/lib/metrics/time-window";
-import type { MetricTimeWindowSearch } from "@/lib/metrics/time-window";
+import type {
+  MetricTimeWindowLinkSearch,
+  MetricTimeWindowSearch,
+} from "@/lib/metrics/time-window";
 
 export type AsnsSummary = PlayersSummaryBase & {
   trackedAsns: number;
@@ -24,6 +30,15 @@ export type AsnListItem = {
 export type AsnsListResponse = {
   summary: AsnsSummary;
   asns: AsnListItem[];
+  /** Networks matching the search, before paging. */
+  total: number;
+};
+
+export type AsnsListParams = {
+  sort: AsnSort;
+  search?: string;
+  limit: number;
+  offset: number;
 };
 
 export type AsnDetailResponse = {
@@ -52,6 +67,8 @@ export type PerAsnTimeseriesResponse = {
   asns: PerAsnTimeseriesItem[];
 };
 
+export const asnOrgParser = parseAsString.withDefault("");
+
 export type AsnDetailSearch = {
   asnOrg?: string;
 };
@@ -59,21 +76,12 @@ export type AsnDetailSearch = {
 export function asnDetailSearch(
   asnOrg: string,
   timeWindow: MetricTimeWindowSearch = {},
-): AsnDetailSearch & MetricTimeWindowSearch {
+): AsnDetailSearch & MetricTimeWindowLinkSearch {
   const trimmed = asnOrg.trim();
   return {
     ...metricTimeWindowSearchParams(timeWindow),
     ...(trimmed.length > 0 ? { asnOrg: trimmed } : {}),
   };
-}
-
-export function parseAsnOrgSearchParam(value: unknown): string | undefined {
-  if (typeof value !== "string") {
-    return undefined;
-  }
-
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
 }
 
 export function asnDisplayName(
@@ -104,8 +112,17 @@ export function asnChartSlug(asn: string, asnOrg: string): string {
   return `${asn}-${asnOrg}`.replace(/[^a-zA-Z0-9_-]+/g, "-");
 }
 
-export function getAsns() {
-  return apiFetch<AsnsListResponse>("/asns", { credentials: "omit" });
+export function getAsns({ sort, search, limit, offset }: AsnsListParams) {
+  const params = new URLSearchParams({
+    sort: sort.field,
+    order: sort.order,
+    limit: String(limit),
+    offset: String(offset),
+  });
+  if (search) params.set("search", search);
+  return apiFetch<AsnsListResponse>(`/asns?${params}`, {
+    credentials: "omit",
+  });
 }
 
 export function getAsn(asn: string, asnOrg = "") {

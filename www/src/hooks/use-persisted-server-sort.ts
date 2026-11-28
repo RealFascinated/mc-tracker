@@ -1,78 +1,39 @@
-import { useCallback, useLayoutEffect, useRef } from "react";
+import { useQueryStates } from "nuqs";
+import { useCallback } from "react";
 
-import type { SearchNavigate } from "@/hooks/metrics/use-metric-time-window-controls";
 import {
   DEFAULT_SERVER_SORT,
   parseStoredServerSort,
   resolveServerSort,
   SERVER_SORT_STORAGE_KEY,
+  serverSortParsers,
   serverSortToSearchParams,
 } from "@/lib/api/server-sort";
-import type {
-  ServerSort,
-  ServerSortField,
-  SortOrder,
-} from "@/lib/api/server-sort";
+import type { ServerSort } from "@/lib/api/server-sort";
 import {
   localStorageJsonOptions,
   useLocalStorage,
 } from "@/hooks/use-local-storage";
 
-type ServerSortSearch = {
-  sort?: ServerSortField;
-  order?: SortOrder;
-};
-
-export function usePersistedServerSort(
-  navigate: SearchNavigate,
-  search: ServerSortSearch,
-) {
-  const initialized = useRef(false);
+export function usePersistedServerSort() {
   const [storedSort, setStoredSort] = useLocalStorage(SERVER_SORT_STORAGE_KEY, {
     defaultValue: DEFAULT_SERVER_SORT,
     ...localStorageJsonOptions(parseStoredServerSort),
   });
+  const [urlSort, setUrlSort] = useQueryStates(serverSortParsers, {
+    history: "replace",
+    scroll: false,
+  });
 
-  const hasUrlSort = search.sort !== undefined || search.order !== undefined;
-  const serverSort = hasUrlSort ? resolveServerSort(search) : storedSort;
-
-  useLayoutEffect(() => {
-    if (initialized.current) {
-      return;
-    }
-    initialized.current = true;
-
-    if (hasUrlSort) {
-      return;
-    }
-
-    const params = serverSortToSearchParams(storedSort);
-    void navigate({
-      search: (previous) => ({
-        ...previous,
-        sort: params.sort,
-        order: params.order,
-      }),
-      replace: true,
-      resetScroll: false,
-    });
-  }, [hasUrlSort, navigate, storedSort]);
+  const hasUrlSort = urlSort.sort !== null || urlSort.order !== null;
+  const serverSort = hasUrlSort ? resolveServerSort(urlSort) : storedSort;
 
   const setServerSort = useCallback(
     (sort: ServerSort) => {
       setStoredSort(sort);
-      const params = serverSortToSearchParams(sort);
-      void navigate({
-        search: (previous) => ({
-          ...previous,
-          sort: params.sort,
-          order: params.order,
-        }),
-        replace: true,
-        resetScroll: false,
-      });
+      void setUrlSort(serverSortToSearchParams(sort));
     },
-    [navigate, setStoredSort],
+    [setStoredSort, setUrlSort],
   );
 
   return { serverSort, setServerSort };

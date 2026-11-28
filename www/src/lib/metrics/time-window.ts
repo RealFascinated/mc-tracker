@@ -1,9 +1,11 @@
+import { parseAsInteger, parseAsStringLiteral } from "nuqs";
+
 import type { MetricTimeRange } from "@/lib/metrics/range";
 import {
   DEFAULT_METRIC_TIME_RANGE,
   getMetricRangeOption,
   METRIC_RANGE_LOOKBACK_SECONDS,
-  parseMetricRangeSearchParam,
+  METRIC_RANGE_OPTIONS,
 } from "@/lib/metrics/range";
 import {
   formatEpochRangeLabel,
@@ -21,32 +23,24 @@ export type MetricTimeWindow =
   | { kind: "custom"; from: number; to: number };
 
 export type MetricTimeWindowSearch = {
+  range?: MetricTimeRange | null;
+  from?: number | null;
+  to?: number | null;
+};
+
+export type MetricTimeWindowLinkSearch = {
   range?: MetricTimeRange;
   from?: number;
   to?: number;
 };
 
-function parseEpochSearchParam(value: unknown): number | undefined {
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return Math.floor(value);
-  }
-
-  if (typeof value === "string" && /^\d+$/.test(value)) {
-    return Number(value);
-  }
-
-  return undefined;
-}
-
-export function parseMetricTimeWindowSearch(
-  search: Record<string, unknown>,
-): MetricTimeWindowSearch {
-  return {
-    range: parseMetricRangeSearchParam(search.range),
-    from: parseEpochSearchParam(search.from),
-    to: parseEpochSearchParam(search.to),
-  };
-}
+export const metricTimeWindowParsers = {
+  range: parseAsStringLiteral(
+    METRIC_RANGE_OPTIONS.map((option) => option.value),
+  ).withDefault(DEFAULT_METRIC_TIME_RANGE),
+  from: parseAsInteger,
+  to: parseAsInteger,
+};
 
 export function validateMetricEpochWindow(
   from: number,
@@ -74,9 +68,11 @@ export function validateMetricEpochWindow(
   return undefined;
 }
 
-export function metricTimeWindowSearchParams(
-  search: MetricTimeWindowSearch,
-): MetricTimeWindowSearch {
+export function metricTimeWindowSearchParams(search: MetricTimeWindowSearch): {
+  range?: MetricTimeRange;
+  from?: number;
+  to?: number;
+} {
   const window = metricTimeWindowFromSearch(search);
   if (window.kind === "custom") {
     return { from: window.from, to: window.to };

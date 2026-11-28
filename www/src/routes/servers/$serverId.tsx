@@ -17,18 +17,13 @@ import { serverQueryOptions } from "@/lib/api/servers.queries";
 import { withDashboardEntityQuery } from "@/lib/dashboard/entity-query";
 import { useDashboardRefresh } from "@/hooks/use-dashboard-refresh";
 import { pageTitle } from "@/lib/page-title";
-import type { MetricTimeRange } from "@/lib/metrics/range";
-import { parseMetricTimeWindowSearch } from "@/lib/metrics/time-window";
-
-type ServerDetailSearch = {
-  range?: MetricTimeRange;
-  from?: number;
-  to?: number;
-};
+import { createStandardSchemaV1 } from "nuqs";
+import { metricTimeWindowParsers } from "@/lib/metrics/time-window";
 
 export const Route = createFileRoute("/servers/$serverId")({
-  validateSearch: (search: Record<string, unknown>): ServerDetailSearch =>
-    parseMetricTimeWindowSearch(search),
+  validateSearch: createStandardSchemaV1(metricTimeWindowParsers, {
+    partialOutput: true,
+  }),
   loader: async ({ context: { queryClient }, params }) =>
     ensureQueryOrNotFound(() =>
       queryClient.ensureQueryData(serverQueryOptions(params.serverId)),
@@ -47,12 +42,6 @@ export const Route = createFileRoute("/servers/$serverId")({
 
 function ServerDetailPage() {
   const { serverId } = Route.useParams();
-  const {
-    range: searchRange,
-    from: searchFrom,
-    to: searchTo,
-  } = Route.useSearch();
-  const navigate = Route.useNavigate();
   const { refreshIntervalMs } = useDashboardRefresh();
   const initialServer = Route.useLoaderData();
 
@@ -72,10 +61,7 @@ function ServerDetailPage() {
     handleZoomToRange,
     setPresetTimeRange,
     setCustomTimeRange,
-  } = useMetricTimeWindowControls(
-    { range: searchRange, from: searchFrom, to: searchTo },
-    navigate,
-  );
+  } = useMetricTimeWindowControls();
 
   return (
     <main className="dashboard-shell server-detail-page">

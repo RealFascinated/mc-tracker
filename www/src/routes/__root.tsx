@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import {
   HeadContent,
   Scripts,
@@ -72,7 +73,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           <TooltipProvider>
             <AuthProvider>
               <DashboardRefreshProvider>
-                <AppFrame>{children}</AppFrame>
+                <NuqsAdapter>
+                  <AppFrame>{children}</AppFrame>
+                </NuqsAdapter>
               </DashboardRefreshProvider>
               <Toaster richColors closeButton />
               <ScrollToTopButton />

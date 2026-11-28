@@ -1,4 +1,8 @@
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import {
+  infiniteQueryOptions,
+  keepPreviousData,
+  queryOptions,
+} from "@tanstack/react-query";
 
 import {
   getServer,
@@ -8,8 +12,9 @@ import {
   getPerServerTimeseries,
   searchServers,
 } from "@/lib/api/servers";
-import type { ServerSort } from "@/lib/api/server-sort";
+import type { ServersListFilters, ServersListParams } from "@/lib/api/servers";
 import { DEFAULT_SERVER_SORT } from "@/lib/api/server-sort";
+import { LIST_PAGE_SIZE, nextOffset } from "@/lib/api/list-query";
 import {
   serverQueryKey,
   serversQueryKey,
@@ -24,10 +29,36 @@ import {
 
 export { serverQueryKey, serversQueryKey, serversTimeseriesQueryKey };
 
-export function serversQueryOptions(sort: ServerSort = DEFAULT_SERVER_SORT) {
+export function serversQueryOptions(params: ServersListParams) {
   return queryOptions({
-    queryKey: [...serversQueryKey, { sort }] as const,
-    queryFn: () => getServers(sort),
+    queryKey: [...serversQueryKey, "page", params] as const,
+    queryFn: () => getServers(params),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** One-row page of the unfiltered list, for its fleet-wide summary fields. */
+export function serversSummaryQueryOptions() {
+  return serversQueryOptions({
+    sort: DEFAULT_SERVER_SORT,
+    platform: "all",
+    status: "all",
+    limit: 1,
+    offset: 0,
+  });
+}
+
+export function serversInfiniteQueryOptions(filters: ServersListFilters) {
+  return infiniteQueryOptions({
+    queryKey: [...serversQueryKey, "infinite", filters] as const,
+    queryFn: ({ pageParam }) =>
+      getServers({ ...filters, limit: LIST_PAGE_SIZE, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, pages) =>
+      nextOffset(
+        pages.reduce((count, page) => count + page.servers.length, 0),
+        lastPage.total,
+      ),
     placeholderData: keepPreviousData,
   });
 }

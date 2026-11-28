@@ -170,22 +170,8 @@ const METRIC_RANGE_BY_VALUE = Object.fromEntries(
   METRIC_RANGE_OPTIONS.map((option) => [option.value, option]),
 ) as Record<MetricTimeRange, MetricRangeOption>;
 
-const METRIC_RANGE_VALUES = new Set<string>(
-  METRIC_RANGE_OPTIONS.map((option) => option.value),
-);
-
 export function getMetricRangeOption(
   value: MetricTimeRange,
 ): MetricRangeOption {
   return METRIC_RANGE_BY_VALUE[value];
-}
-
-export function parseMetricRangeSearchParam(
-  value: unknown,
-): MetricTimeRange | undefined {
-  if (typeof value !== "string" || !METRIC_RANGE_VALUES.has(value)) {
-    return undefined;
-  }
-
-  return value as MetricTimeRange;
 }

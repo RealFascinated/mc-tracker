@@ -1,7 +1,8 @@
+import { parseAsStringLiteral } from "nuqs";
 import { ArrowDown, ArrowUp, Landmark, Server, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import type { AsnListItem } from "@/lib/api/asns";
+import { sortOrderParser } from "@/lib/api/server-sort";
 import type { SortOrder } from "@/lib/api/server-sort";
 
 export type AsnSortField = "players" | "servers" | "name";
@@ -55,18 +56,14 @@ export function getAsnSortFieldOption(
   );
 }
 
-export function parseAsnSortFieldParam(
-  value: unknown,
-): AsnSortField | undefined {
-  if (value === "players" || value === "servers" || value === "name") {
-    return value;
-  }
-  return undefined;
-}
+export const asnSortParsers = {
+  sort: parseAsStringLiteral(["players", "servers", "name"]),
+  order: sortOrderParser,
+};
 
 export function resolveAsnSort(search: {
-  sort?: AsnSortField;
-  order?: SortOrder;
+  sort?: AsnSortField | null;
+  order?: SortOrder | null;
 }): AsnSort {
   const field = search.sort ?? DEFAULT_ASN_SORT.field;
   const order = search.order ?? getAsnSortFieldOption(field).defaultOrder;
@@ -74,41 +71,14 @@ export function resolveAsnSort(search: {
 }
 
 export function asnSortToSearchParams(sort: AsnSort): {
-  sort?: AsnSortField;
-  order?: SortOrder;
+  sort: AsnSortField | null;
+  order: SortOrder | null;
 } {
-  const params: { sort?: AsnSortField; order?: SortOrder } = {};
-  if (sort.field !== DEFAULT_ASN_SORT.field) {
-    params.sort = sort.field;
-  }
-  if (sort.order !== getAsnSortFieldOption(sort.field).defaultOrder) {
-    params.order = sort.order;
-  }
-  return params;
-}
-
-export function sortAsnsBy(asns: AsnListItem[], sort: AsnSort): AsnListItem[] {
-  const sorted = [...asns];
-  sorted.sort((left, right) => {
-    let cmp: number;
-    switch (sort.field) {
-      case "name":
-        cmp =
-          left.asnOrg.localeCompare(right.asnOrg, undefined, {
-            sensitivity: "base",
-          }) ||
-          left.asn.localeCompare(right.asn, undefined, {
-            sensitivity: "base",
-          });
-        break;
-      case "servers":
-        cmp = left.serverCount - right.serverCount;
-        break;
-      case "players":
-        cmp = left.playersOnline - right.playersOnline;
-        break;
-    }
-    return sort.order === "asc" ? cmp : -cmp;
-  });
-  return sorted;
+  return {
+    sort: sort.field === DEFAULT_ASN_SORT.field ? null : sort.field,
+    order:
+      sort.order === getAsnSortFieldOption(sort.field).defaultOrder
+        ? null
+        : sort.order,
+  };
 }

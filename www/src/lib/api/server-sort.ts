@@ -1,3 +1,4 @@
+import { parseAsStringLiteral } from "nuqs";
 import { ArrowDown, ArrowUp, Type, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -67,25 +68,18 @@ export function parseStoredServerSort(raw: unknown): ServerSort | null {
   return null;
 }
 
-export function parseServerSortFieldParam(
-  value: unknown,
-): ServerSortField | undefined {
-  if (value === "players" || value === "name") {
-    return value;
-  }
-  return undefined;
-}
+export const sortOrderParser = parseAsStringLiteral(["asc", "desc"]);
 
-export function parseSortOrderParam(value: unknown): SortOrder | undefined {
-  if (value === "asc" || value === "desc") {
-    return value;
-  }
-  return undefined;
-}
+// No defaults: the default order depends on the field (see resolveServerSort),
+// so absent params mean "use the field's default" and stay out of the URL.
+export const serverSortParsers = {
+  sort: parseAsStringLiteral(["players", "name"]),
+  order: sortOrderParser,
+};
 
 export function resolveServerSort(search: {
-  sort?: ServerSortField;
-  order?: SortOrder;
+  sort?: ServerSortField | null;
+  order?: SortOrder | null;
 }): ServerSort {
   const field = search.sort ?? DEFAULT_SERVER_SORT.field;
   const order = search.order ?? getServerSortFieldOption(field).defaultOrder;
@@ -93,17 +87,16 @@ export function resolveServerSort(search: {
 }
 
 export function serverSortToSearchParams(sort: ServerSort): {
-  sort?: ServerSortField;
-  order?: SortOrder;
+  sort: ServerSortField | null;
+  order: SortOrder | null;
 } {
-  const params: { sort?: ServerSortField; order?: SortOrder } = {};
-  if (sort.field !== DEFAULT_SERVER_SORT.field) {
-    params.sort = sort.field;
-  }
-  if (sort.order !== getServerSortFieldOption(sort.field).defaultOrder) {
-    params.order = sort.order;
-  }
-  return params;
+  return {
+    sort: sort.field === DEFAULT_SERVER_SORT.field ? null : sort.field,
+    order:
+      sort.order === getServerSortFieldOption(sort.field).defaultOrder
+        ? null
+        : sort.order,
+  };
 }
 
 export function sortServersBy<

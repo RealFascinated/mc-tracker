@@ -3,6 +3,7 @@ import { DashboardTimeControls } from "@/components/dashboard/controls/time-cont
 import { PageHeader } from "@/components/layout/page-header";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { createStandardSchemaV1, useQueryState } from "nuqs";
 import { useMemo } from "react";
 
 import { ComparePlayersChart } from "@/components/compare/players-chart";
@@ -12,23 +13,18 @@ import { useMetricTimeWindowControls } from "@/hooks/metrics/use-metric-time-win
 import { serversCompareQueryOptions } from "@/lib/api/compare.queries";
 import { serverQueryOptions } from "@/lib/api/servers.queries";
 import { comparePlatformWarning } from "@/lib/api/platform";
-import {
-  MIN_COMPARE_SERVERS,
-  parseCompareIdsParam,
-  serializeCompareIds,
-} from "@/lib/compare/ids";
+import { compareIdsParser, MIN_COMPARE_SERVERS } from "@/lib/compare/ids";
 import { pageTitle } from "@/lib/page-title";
-import type { MetricTimeWindowSearch } from "@/lib/metrics/time-window";
-import { parseMetricTimeWindowSearch } from "@/lib/metrics/time-window";
+import { metricTimeWindowParsers } from "@/lib/metrics/time-window";
 
-type CompareSearch = MetricTimeWindowSearch & {
-  ids?: string;
+const compareSearchParsers = {
+  ...metricTimeWindowParsers,
+  ids: compareIdsParser,
 };
 
 export const Route = createFileRoute("/compare")({
-  validateSearch: (search: Record<string, unknown>): CompareSearch => ({
-    ...parseMetricTimeWindowSearch(search),
-    ids: typeof search.ids === "string" ? search.ids : undefined,
+  validateSearch: createStandardSchemaV1(compareSearchParsers, {
+    partialOutput: true,
   }),
   head: () => ({
     meta: [{ title: pageTitle("Compare servers") }],
@@ -37,33 +33,17 @@ export const Route = createFileRoute("/compare")({
 });
 
 function ComparePage() {
-  const {
-    range: searchRange,
-    from: searchFrom,
-    to: searchTo,
-    ids: idsParam,
-  } = Route.useSearch();
-  const navigate = Route.useNavigate();
-  const serverIds = useMemo(() => parseCompareIdsParam(idsParam), [idsParam]);
+  const [serverIds, setServerIds] = useQueryState(
+    "ids",
+    compareIdsParser.withOptions({ history: "push", scroll: true }),
+  );
 
   const {
     timeWindow,
     handleZoomToRange,
     setPresetTimeRange,
     setCustomTimeRange,
-  } = useMetricTimeWindowControls(
-    { range: searchRange, from: searchFrom, to: searchTo },
-    navigate,
-  );
-
-  const setServerIds = (ids: string[]) => {
-    void navigate({
-      search: (prev) => ({
-        ...prev,
-        ids: ids.length > 0 ? serializeCompareIds(ids) : undefined,
-      }),
-    });
-  };
+  } = useMetricTimeWindowControls();
 
   const canCompare = serverIds.length >= MIN_COMPARE_SERVERS;
 
@@ -106,7 +86,7 @@ function ComparePage() {
       <>
         <CompareServersTable
           ids={serverIds}
-          onIdsChange={setServerIds}
+          onIdsChange={(ids) => void setServerIds(ids)}
           compareData={data}
           compareLoading={canCompare && isPending}
         />

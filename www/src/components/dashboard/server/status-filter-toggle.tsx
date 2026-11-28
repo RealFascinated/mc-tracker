@@ -1,13 +1,11 @@
 import { SegmentedToggleGroup } from "@/components/dashboard/controls/segmented-toggle-group";
-import type { ServerStatus } from "@/lib/api/servers";
+import type { ServerStatusFilter } from "@/lib/api/servers";
 
 export const SERVER_STATUS_FILTER_OPTIONS = [
   { value: "all", label: "All" },
   { value: "online", label: "Online" },
   { value: "offline", label: "Offline" },
 ] as const;
-
-export type ServerStatusFilter = ServerStatus | "all";
 
 type ServerStatusFilterToggleProps = {
   value: ServerStatusFilter;

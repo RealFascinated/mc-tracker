@@ -17,15 +17,21 @@ import { ServerFavicon } from "@/components/dashboard/server/favicon";
 import { Kbd } from "@/components/ui/kbd";
 import { useMetricTimeWindowLinkSearch } from "@/hooks/metrics/use-metric-time-window-link-search";
 import { asnDetailSearch, asnDisplayName } from "@/lib/api/asns";
+import { DEFAULT_ASN_SORT } from "@/lib/api/asn-sort";
 import { asnsQueryOptions } from "@/lib/api/asns.queries";
 import { formatServerHost } from "@/lib/api/servers";
-import { serversQueryOptions } from "@/lib/api/servers.queries";
+import { serversSearchQueryOptions } from "@/lib/api/servers.queries";
 import { useAuth } from "@/lib/auth/context";
 import { ADMIN_NAV, PLATFORM_NAV } from "@/lib/nav";
 import { canManageServers } from "@/lib/user-flags";
 
+const SEARCH_DEBOUNCE_MS = 150;
+const SEARCH_RESULT_LIMIT = 8;
+
 export function CommandSearch() {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const navigate = useNavigate();
   const timeWindowSearch = useMetricTimeWindowLinkSearch();
   const { user } = useAuth();
@@ -41,23 +47,52 @@ export function CommandSearch() {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const { data: serversData } = useQuery({
-    ...serversQueryOptions(),
-    enabled: open,
-  });
-  const { data: asnsData } = useQuery({ ...asnsQueryOptions(), enabled: open });
+  useEffect(() => {
+    const timer = globalThis.setTimeout(
+      () => setDebouncedQuery(query.trim()),
+      SEARCH_DEBOUNCE_MS,
+    );
+    return () => globalThis.clearTimeout(timer);
+  }, [query]);
 
+  const searchEnabled = open && debouncedQuery.length > 0;
+  const { data: serversData } = useQuery({
+    ...serversSearchQueryOptions(debouncedQuery, SEARCH_RESULT_LIMIT),
+    enabled: searchEnabled,
+  });
+  const { data: asnsData } = useQuery({
+    ...asnsQueryOptions({
+      sort: DEFAULT_ASN_SORT,
+      search: debouncedQuery,
+      limit: SEARCH_RESULT_LIMIT,
+      offset: 0,
+    }),
+    enabled: searchEnabled,
+  });
+
+  // Server and network results are filtered by the API, so cmdk's own
+  // filtering is off and the static page lists are matched here.
+  const needle = query.trim().toLowerCase();
+  const matchesQuery = (label: string) => label.toLowerCase().includes(needle);
   const pages = [
     ...PLATFORM_NAV.map((item) => ({ ...item, search: timeWindowSearch })),
     ...(user ? [{ to: "/account", label: "Account", icon: CircleUser }] : []),
-  ];
-  const adminPages =
+  ].filter((page) => matchesQuery(page.label));
+  const adminPages = (
     user && canManageServers(user.flags)
       ? ADMIN_NAV.filter((item) => user.role === "admin" || !item.adminOnly)
-      : [];
+      : []
+  ).filter((page) => matchesQuery(page.label));
+
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) {
+      setQuery("");
+    }
+  }
 
   function go(action: () => Promise<void>) {
-    setOpen(false);
+    handleOpenChange(false);
     void action();
   }
 
@@ -77,36 +112,42 @@ export function CommandSearch() {
       </button>
       <CommandDialog
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={handleOpenChange}
         title="Search"
         description="Search servers, networks and pages"
       >
-        <Command>
-          <CommandInput placeholder="Search servers, networks, pages…" />
+        <Command shouldFilter={false}>
+          <CommandInput
+            placeholder="Search servers, networks, pages…"
+            value={query}
+            onValueChange={setQuery}
+          />
           <CommandList>
             <CommandEmpty>No results found.</CommandEmpty>
-            <CommandGroup heading="Pages">
-              {pages.map((page) => {
-                const Icon = page.icon;
-                return (
-                  <CommandItem
-                    key={page.to}
-                    value={`page ${page.label}`}
-                    onSelect={() =>
-                      go(() =>
-                        navigate({
-                          to: page.to,
-                          search: "search" in page ? page.search : undefined,
-                        }),
-                      )
-                    }
-                  >
-                    <Icon className="text-muted-foreground" />
-                    {page.label}
-                  </CommandItem>
-                );
-              })}
-            </CommandGroup>
+            {pages.length > 0 ? (
+              <CommandGroup heading="Pages">
+                {pages.map((page) => {
+                  const Icon = page.icon;
+                  return (
+                    <CommandItem
+                      key={page.to}
+                      value={`page ${page.label}`}
+                      onSelect={() =>
+                        go(() =>
+                          navigate({
+                            to: page.to,
+                            search: "search" in page ? page.search : undefined,
+                          }),
+                        )
+                      }
+                    >
+                      <Icon className="text-muted-foreground" />
+                      {page.label}
+                    </CommandItem>
+                  );
+                })}
+              </CommandGroup>
+            ) : null}
             {adminPages.length > 0 ? (
               <>
                 <CommandSeparator />
@@ -134,7 +175,7 @@ export function CommandSearch() {
                   {serversData.servers.map((server) => (
                     <CommandItem
                       key={server.id}
-                      value={`server ${server.name} ${formatServerHost(server.host, server.port)} ${server.id}`}
+                      value={`server ${server.id}`}
                       onSelect={() =>
                         go(() =>
                           navigate({

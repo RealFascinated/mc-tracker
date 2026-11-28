@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api/client";
-import type { ServerPlatform } from "@/lib/api/platform";
+import type { ServerPlatform, ServerPlatformFilter } from "@/lib/api/platform";
 import type { ServerSort } from "@/lib/api/server-sort";
 import type { MonitoredServerEvent } from "@/lib/api/monitored-server-events";
 import type {
@@ -14,6 +14,8 @@ export type ServersSummary = PlayersSummaryBase & {
 };
 
 export type ServerStatus = "online" | "offline";
+
+export type ServerStatusFilter = ServerStatus | "all";
 
 export type ServerListItem = {
   id: string;
@@ -34,6 +36,23 @@ export type ServerListItem = {
 export type ServersListResponse = {
   summary: ServersSummary;
   servers: ServerListItem[];
+  /** Servers matching platform and status, before paging. */
+  total: number;
+  /** Servers matching platform only, ignoring the status filter. */
+  totalAnyStatus: number;
+  /** Online servers across the whole fleet, ignoring all filters. */
+  onlineServers: number;
+};
+
+export type ServersListFilters = {
+  sort: ServerSort;
+  platform: ServerPlatformFilter;
+  status: ServerStatusFilter;
+};
+
+export type ServersListParams = ServersListFilters & {
+  limit: number;
+  offset: number;
 };
 
 export type ServerTimeseriesResponse = TimeseriesResponse & {
@@ -64,11 +83,21 @@ export function formatServerHost(host: string, port?: number | null): string {
   return `${trimmed}:${port}`;
 }
 
-export function getServers(sort: ServerSort) {
+export function getServers({
+  sort,
+  platform,
+  status,
+  limit,
+  offset,
+}: ServersListParams) {
   const params = new URLSearchParams({
     sort: sort.field,
     order: sort.order,
+    limit: String(limit),
+    offset: String(offset),
   });
+  if (platform !== "all") params.set("platform", platform);
+  if (status !== "all") params.set("status", status);
   return apiFetch<ServersListResponse>(`/servers?${params}`, {
     credentials: "omit",
   });

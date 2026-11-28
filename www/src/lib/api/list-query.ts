@@ -1,15 +1,6 @@
-import { queryOptions } from "@tanstack/react-query";
+export const LIST_PAGE_SIZE = 24;
 
-export function createListQueryOptions<T>({
-  queryKey,
-  fetch,
-}: {
-  queryKey: readonly string[];
-  fetch: () => Promise<T>;
-}) {
-  return () =>
-    queryOptions({
-      queryKey,
-      queryFn: fetch,
-    });
+/** Next offset for offset-paged lists, or undefined once everything is loaded. */
+export function nextOffset(loaded: number, total: number): number | undefined {
+  return loaded < total ? loaded : undefined;
 }

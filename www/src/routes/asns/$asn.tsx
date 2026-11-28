@@ -2,6 +2,7 @@ import { NavbarDock } from "@/components/layout/navbar-dock";
 import { DashboardTimeControls } from "@/components/dashboard/controls/time-controls";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { createStandardSchemaV1, useQueryStates } from "nuqs";
 import { useMemo } from "react";
 
 import { AsnIdentityHeader } from "@/components/dashboard/server/asn-identity-header";
@@ -13,48 +14,31 @@ import { NotFoundPage } from "@/components/not-found-page";
 import { MetricChartsScope } from "@/components/metrics/metric-charts-scope";
 import { useMetricTimeWindowControls } from "@/hooks/metrics/use-metric-time-window-controls";
 import { usePersistedServerSort } from "@/hooks/use-persisted-server-sort";
-import { useSearchParamNavigation } from "@/hooks/use-search-param-navigation";
-import { asnDisplayName, parseAsnOrgSearchParam } from "@/lib/api/asns";
+import { asnDisplayName, asnOrgParser } from "@/lib/api/asns";
 import { ensureQueryOrNotFound } from "@/lib/api/ensure-query-or-not-found";
 import { asnQueryOptions } from "@/lib/api/asns.queries";
 import {
   filterServersByPlatform,
-  parseServerPlatformFilterParam,
+  serverPlatformFilterParser,
 } from "@/lib/api/platform";
-import type { ServerPlatformFilter } from "@/lib/api/platform";
-import {
-  parseServerSortFieldParam,
-  parseSortOrderParam,
-  sortServersBy,
-} from "@/lib/api/server-sort";
-import type { ServerSortField, SortOrder } from "@/lib/api/server-sort";
+import { serverSortParsers, sortServersBy } from "@/lib/api/server-sort";
 import { withDashboardEntityQuery } from "@/lib/dashboard/entity-query";
 import { useDashboardRefresh } from "@/hooks/use-dashboard-refresh";
 import { pageTitle } from "@/lib/page-title";
-import type { MetricTimeRange } from "@/lib/metrics/range";
-import { parseMetricTimeWindowSearch } from "@/lib/metrics/time-window";
+import { metricTimeWindowParsers } from "@/lib/metrics/time-window";
 
-type AsnDetailSearch = {
-  range?: MetricTimeRange;
-  from?: number;
-  to?: number;
-  asnOrg?: string;
-  platform?: ServerPlatformFilter;
-  sort?: ServerSortField;
-  order?: SortOrder;
+const asnDetailSearchParsers = {
+  ...metricTimeWindowParsers,
+  ...serverSortParsers,
+  asnOrg: asnOrgParser,
+  platform: serverPlatformFilterParser,
 };
 
 export const Route = createFileRoute("/asns/$asn")({
-  validateSearch: (search: Record<string, unknown>): AsnDetailSearch => ({
-    ...parseMetricTimeWindowSearch(search),
-    asnOrg: parseAsnOrgSearchParam(search.asnOrg),
-    platform: parseServerPlatformFilterParam(search.platform),
-    sort: parseServerSortFieldParam(search.sort),
-    order: parseSortOrderParam(search.order),
+  validateSearch: createStandardSchemaV1(asnDetailSearchParsers, {
+    partialOutput: true,
   }),
-  loaderDeps: ({ search }) => ({
-    asnOrg: parseAsnOrgSearchParam(search.asnOrg) ?? "",
-  }),
+  loaderDeps: ({ search }) => ({ asnOrg: search.asnOrg ?? "" }),
   loader: async ({ context: { queryClient }, params, deps: { asnOrg } }) =>
     ensureQueryOrNotFound(() =>
       queryClient.ensureQueryData(asnQueryOptions(params.asn, asnOrg)),
@@ -77,24 +61,13 @@ export const Route = createFileRoute("/asns/$asn")({
 
 function AsnDetailPage() {
   const { asn } = Route.useParams();
-  const {
-    range: searchRange,
-    from: searchFrom,
-    to: searchTo,
-    asnOrg: searchAsnOrg,
-    platform: urlPlatform,
-    sort: urlSortField,
-    order: urlOrder,
-  } = Route.useSearch();
-  const navigate = Route.useNavigate();
   const { refreshIntervalMs } = useDashboardRefresh();
   const initialAsn = Route.useLoaderData();
-  const asnOrg = searchAsnOrg ?? "";
-  const platformFilter: ServerPlatformFilter = urlPlatform ?? "all";
-  const { serverSort, setServerSort } = usePersistedServerSort(navigate, {
-    sort: urlSortField,
-    order: urlOrder,
-  });
+  const [{ asnOrg, platform: platformFilter }, setFilters] = useQueryStates(
+    { asnOrg: asnOrgParser, platform: serverPlatformFilterParser },
+    { history: "replace", scroll: false },
+  );
+  const { serverSort, setServerSort } = usePersistedServerSort();
 
   const { data: asnDetail = initialAsn } = useQuery(
     withDashboardEntityQuery(
@@ -109,15 +82,7 @@ function AsnDetailPage() {
     handleZoomToRange,
     setPresetTimeRange,
     setCustomTimeRange,
-  } = useMetricTimeWindowControls(
-    { range: searchRange, from: searchFrom, to: searchTo },
-    navigate,
-  );
-  const setPlatformFilter = useSearchParamNavigation<ServerPlatformFilter>(
-    navigate,
-    "platform",
-    "all",
-  );
+  } = useMetricTimeWindowControls();
 
   const filteredServers = useMemo(() => {
     const filtered = filterServersByPlatform(asnDetail.servers, platformFilter);
@@ -143,9 +108,7 @@ function AsnDetailPage() {
       <MetricChartsScope window={timeWindow} onZoomToRange={handleZoomToRange}>
         <>
           <DashboardCard className="hero-chart-panel">
-            <DashboardCardHeader
-              title="Player history"
-            />
+            <DashboardCardHeader title="Player history" />
             <AsnPlayersChart
               asn={asnDetail.asn}
               asnOrg={asnDetail.asnOrg}
@@ -159,7 +122,7 @@ function AsnDetailPage() {
           servers={filteredServers}
           window={timeWindow}
           platformFilter={platformFilter}
-          onPlatformFilterChange={setPlatformFilter}
+          onPlatformFilterChange={(platform) => void setFilters({ platform })}
           sort={serverSort}
           onSortChange={setServerSort}
           trackedServers={asnDetail.summary.trackedServers}

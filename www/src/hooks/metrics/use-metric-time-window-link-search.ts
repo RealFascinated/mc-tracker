@@ -1,18 +1,16 @@
-import { useRouterState } from "@tanstack/react-router";
+import { useQueryStates } from "nuqs";
+import { useMemo } from "react";
 
 import {
+  metricTimeWindowParsers,
   metricTimeWindowSearchParams,
-  parseMetricTimeWindowSearch,
 } from "@/lib/metrics/time-window";
-import type { MetricTimeWindowSearch } from "@/lib/metrics/time-window";
 
-export function useMetricTimeWindowLinkSearch(): MetricTimeWindowSearch {
-  return useRouterState({
-    select: (state) =>
-      metricTimeWindowSearchParams(
-        parseMetricTimeWindowSearch(
-          state.location.search as Record<string, unknown>,
-        ),
-      ),
-  });
+export function useMetricTimeWindowLinkSearch() {
+  const [search] = useQueryStates(metricTimeWindowParsers);
+  const { range, from, to } = search;
+  return useMemo(
+    () => metricTimeWindowSearchParams({ range, from, to }),
+    [from, range, to],
+  );
 }

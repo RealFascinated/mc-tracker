@@ -1,8 +1,13 @@
 import { NavbarDock } from "@/components/layout/navbar-dock";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import {
+  createStandardSchemaV1,
+  parseAsStringLiteral,
+  useQueryStates,
+} from "nuqs";
+import { lazy, Suspense, useMemo, useState } from "react";
 
 import { DashboardStatCards } from "@/components/dashboard/stats/dashboard-stat-cards";
 import { HeroChartPanel } from "@/components/dashboard/charts/hero-chart-panel";
@@ -18,28 +23,14 @@ import { MetricChartsScope } from "@/components/metrics/metric-charts-scope";
 import { Button } from "@/components/ui/button";
 import { useMetricTimeWindowControls } from "@/hooks/metrics/use-metric-time-window-controls";
 import { usePersistedServerSort } from "@/hooks/use-persisted-server-sort";
-import { useSearchParamNavigation } from "@/hooks/use-search-param-navigation";
 import { useDashboardRefresh } from "@/hooks/use-dashboard-refresh";
-import {
-  filterServersByPlatform,
-  parseServerPlatformFilterParam,
-} from "@/lib/api/platform";
-import type { ServerPlatformFilter } from "@/lib/api/platform";
-import {
-  parseServerSortFieldParam,
-  parseSortOrderParam,
-  resolveServerSort,
-} from "@/lib/api/server-sort";
-import type { ServerSortField, SortOrder } from "@/lib/api/server-sort";
-import type { ServerStatus } from "@/lib/api/servers";
-import { serversQueryOptions } from "@/lib/api/servers.queries";
+import { serverPlatformFilterParser } from "@/lib/api/platform";
+import { resolveServerSort, serverSortParsers } from "@/lib/api/server-sort";
+import { serversInfiniteQueryOptions } from "@/lib/api/servers.queries";
 import { pinnedServersQueryOptions } from "@/lib/api/pinned-servers.queries";
 import { useAuth } from "@/lib/auth/context";
 import { pageTitle } from "@/lib/page-title";
-import type { MetricTimeRange } from "@/lib/metrics/range";
-import { parseMetricTimeWindowSearch } from "@/lib/metrics/time-window";
-
-const PAGE_SIZE = 24;
+import { metricTimeWindowParsers } from "@/lib/metrics/time-window";
 
 const PinnedServersGrid = lazy(() =>
   import("@/components/dashboard/grids/pinned-servers-grid").then((mod) => ({
@@ -54,38 +45,32 @@ const SuggestServerDialog = lazy(() =>
   })),
 );
 
-type StatusFilter = ServerStatus | "all";
+const serverStatusFilterParser = parseAsStringLiteral([
+  "all",
+  "online",
+  "offline",
+]).withDefault("all");
 
-function parseStatusParam(value: unknown): ServerStatus | undefined {
-  if (value === "online" || value === "offline") {
-    return value;
-  }
-  return undefined;
-}
-
-type ServersSearch = {
-  range?: MetricTimeRange;
-  from?: number;
-  to?: number;
-  platform?: ServerPlatformFilter;
-  status?: ServerStatus;
-  sort?: ServerSortField;
-  order?: SortOrder;
+const serversSearchParsers = {
+  ...metricTimeWindowParsers,
+  ...serverSortParsers,
+  platform: serverPlatformFilterParser,
+  status: serverStatusFilterParser,
 };
 
 export const Route = createFileRoute("/servers/")({
-  validateSearch: (search: Record<string, unknown>): ServersSearch => ({
-    ...parseMetricTimeWindowSearch(search),
-    platform: parseServerPlatformFilterParam(search.platform),
-    status: parseStatusParam(search.status),
-    sort: parseServerSortFieldParam(search.sort),
-    order: parseSortOrderParam(search.order),
+  validateSearch: createStandardSchemaV1(serversSearchParsers, {
+    partialOutput: true,
   }),
   loaderDeps: ({ search }) => ({
-    serverSort: resolveServerSort(search),
+    sort: resolveServerSort(search),
+    platform: search.platform ?? "all",
+    status: search.status ?? "all",
   }),
-  loader: async ({ context: { queryClient }, deps: { serverSort } }) => {
-    await queryClient.ensureQueryData(serversQueryOptions(serverSort));
+  loader: async ({ context: { queryClient }, deps }) => {
+    await queryClient.ensureInfiniteQueryData(
+      serversInfiniteQueryOptions(deps),
+    );
   },
   head: () => ({
     meta: [{ title: pageTitle("Servers") }],
@@ -96,33 +81,33 @@ export const Route = createFileRoute("/servers/")({
 function ServersPage() {
   const { refreshIntervalMs } = useDashboardRefresh();
   const { isAuthenticated } = useAuth();
-  const {
-    range: searchRange,
-    from: searchFrom,
-    to: searchTo,
-    platform: urlPlatform,
-    status: urlStatus,
-    sort: urlSortField,
-    order: urlOrder,
-  } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const platformFilter: ServerPlatformFilter = urlPlatform ?? "all";
-  const statusFilter: StatusFilter = urlStatus ?? "all";
-  const { serverSort, setServerSort } = usePersistedServerSort(navigate, {
-    sort: urlSortField,
-    order: urlOrder,
-  });
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [{ platform: platformFilter, status: statusFilter }, setFilters] =
+    useQueryStates(
+      {
+        platform: serverPlatformFilterParser,
+        status: serverStatusFilterParser,
+      },
+      { history: "replace", scroll: false },
+    );
+  const { serverSort, setServerSort } = usePersistedServerSort();
   const [suggestOpen, setSuggestOpen] = useState(false);
 
   const {
     data: serversData,
     isPending: serversPending,
     isFetching: serversFetching,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
     error: serversError,
     refetch: refetchServers,
-  } = useQuery({
-    ...serversQueryOptions(serverSort),
+  } = useInfiniteQuery({
+    ...serversInfiniteQueryOptions({
+      sort: serverSort,
+      platform: platformFilter,
+      status: statusFilter,
+    }),
     refetchInterval: refreshIntervalMs === false ? false : refreshIntervalMs,
   });
   const { data: pinnedServersData } = useQuery({
@@ -136,38 +121,13 @@ function ServersPage() {
     setPresetTimeRange,
     setCustomTimeRange,
     handleZoomToRange,
-  } = useMetricTimeWindowControls(
-    { range: searchRange, from: searchFrom, to: searchTo },
-    navigate,
-  );
-  const setPlatformFilter = useSearchParamNavigation<ServerPlatformFilter>(
-    navigate,
-    "platform",
-    "all",
-  );
-  const setStatusFilter = useSearchParamNavigation<StatusFilter>(
-    navigate,
-    "status",
-    "all",
-  );
+  } = useMetricTimeWindowControls();
 
-  const allServers = serversData?.servers ?? [];
-  const platformServers = useMemo(
-    () => filterServersByPlatform(allServers, platformFilter),
-    [allServers, platformFilter],
+  const firstPage = serversData?.pages[0];
+  const visibleServers = useMemo(
+    () => serversData?.pages.flatMap((page) => page.servers) ?? [],
+    [serversData?.pages],
   );
-  const filteredServers = useMemo(
-    () =>
-      statusFilter === "all"
-        ? platformServers
-        : platformServers.filter((server) => server.status === statusFilter),
-    [platformServers, statusFilter],
-  );
-  const onlineServers = useMemo(
-    () => allServers.filter((server) => server.status === "online").length,
-    [allServers],
-  );
-  const visibleServers = filteredServers.slice(0, visibleCount);
   const pinnedServers = pinnedServersData?.servers ?? [];
   const pinnedServerIds = useMemo(() => {
     const servers = pinnedServersData?.servers;
@@ -176,13 +136,9 @@ function ServersPage() {
     }
     return new Set(servers.map((server) => server.id));
   }, [pinnedServersData?.servers]);
-  const globalSummary = serversData?.summary;
+  const globalSummary = firstPage?.summary;
   const showPageLoading = serversPending && !globalSummary;
   const hasActiveFilter = platformFilter !== "all" || statusFilter !== "all";
-
-  useEffect(() => {
-    setVisibleCount(PAGE_SIZE);
-  }, [platformFilter, statusFilter, serverSort.field, serverSort.order]);
 
   function handleRetryServers() {
     void refetchServers();
@@ -200,13 +156,13 @@ function ServersPage() {
     <div className="flex flex-wrap items-center gap-2 lg:justify-end">
       <ServerStatusFilterToggle
         value={statusFilter}
-        allCount={platformServers.length}
-        onValueChange={setStatusFilter}
+        allCount={firstPage?.totalAnyStatus ?? 0}
+        onValueChange={(status) => void setFilters({ status })}
       />
       <ServerFilterMenu
         platform={platformFilter}
         sort={serverSort}
-        onPlatformChange={setPlatformFilter}
+        onPlatformChange={(platform) => void setFilters({ platform })}
         onSortChange={setServerSort}
       />
       <DashboardSearchInput className="w-full sm:w-56" />
@@ -216,8 +172,12 @@ function ServersPage() {
   const loadMoreFooter = (
     <InfiniteScrollFooter
       shown={visibleServers.length}
-      total={filteredServers.length}
-      onLoadMore={() => setVisibleCount((count) => count + PAGE_SIZE)}
+      total={firstPage?.total ?? 0}
+      onLoadMore={() => {
+        if (hasNextPage && !isFetchingNextPage) {
+          void fetchNextPage();
+        }
+      }}
     />
   );
 
@@ -258,7 +218,7 @@ function ServersPage() {
 
           <DashboardStatCards
             summary={globalSummary}
-            onlineServers={onlineServers}
+            onlineServers={firstPage.onlineServers}
           />
 
           <MetricChartsScope
