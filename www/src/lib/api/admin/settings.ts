@@ -2,7 +2,7 @@ import { apiFetch } from "@/lib/api/client";
 
 export type SettingItem = {
   key: string;
-  type: "BOOLEAN" | "STRING" | "INTEGER" | "ENUM" | "STRING_LIST";
+  type: "BOOLEAN" | "STRING" | "INTEGER" | "STRING_LIST";
   value: boolean | number | string | string[];
   updatedAt?: string;
 };

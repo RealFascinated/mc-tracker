@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use futures::Stream;
-use mc_chat::config::{AgentConfig, LlmProvider};
+use mc_chat::config::AgentConfig;
 use mc_chat::error::ChatError;
 use mc_chat::llm::types::{
     ChatCompletionChunk, ChatCompletionChunkChoice, ChatCompletionDelta, ChatCompletionRequest,
@@ -49,10 +49,6 @@ impl MockLlmClient {
 
 #[async_trait]
 impl LlmClient for MockLlmClient {
-    fn provider(&self, _config: &AgentConfig) -> LlmProvider {
-        LlmProvider::OpenAiCompatible
-    }
-
     async fn chat_completion(
         &self,
         _config: &AgentConfig,
@@ -91,7 +87,6 @@ pub fn text_chunk(content: &str, finish: Option<FinishReason>) -> ChatCompletion
             finish_reason: finish,
         }],
         usage: None,
-        timings: None,
     }
 }
 
@@ -102,6 +97,5 @@ pub fn length_finish_chunk() -> ChatCompletionChunk {
             finish_reason: Some(FinishReason::Length),
         }],
         usage: None,
-        timings: None,
     }
 }

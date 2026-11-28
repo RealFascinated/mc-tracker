@@ -22,9 +22,6 @@ impl MessageRole {
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct LlmRequestOptions {
-    /// OpenRouter sticky routing + llama.cpp slot affinity (hashed from this value).
-    pub session_id: Option<String>,
-    pub end_user_id: Option<String>,
     pub max_tokens: Option<u32>,
     pub parse_tool_calls: bool,
 }
@@ -172,24 +169,12 @@ pub struct ChatCompletionChoice {
     pub finish_reason: Option<FinishReason>,
 }
 
-#[derive(Debug, Clone, Copy, Default, Deserialize)]
-pub struct ChatCompletionChunkTimings {
-    #[serde(default)]
-    pub cache_n: u32,
-    #[serde(default)]
-    pub prompt_n: u32,
-    #[serde(default)]
-    pub predicted_n: u32,
-}
-
 #[derive(Debug, Clone, Deserialize)]
 pub struct ChatCompletionChunk {
     #[serde(default)]
     pub choices: Vec<ChatCompletionChunkChoice>,
     #[serde(default)]
     pub usage: Option<CompletionUsage>,
-    #[serde(default)]
-    pub timings: Option<ChatCompletionChunkTimings>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

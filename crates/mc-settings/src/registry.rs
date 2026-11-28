@@ -4,9 +4,7 @@ use cron::Schedule;
 use serde_json::{json, Value};
 
 use crate::derived::validate_www_origin;
-use crate::setting_type::{
-    SettingType, BOOLEAN, ENUM_LLM_PROVIDER, ENUM_LLM_THINKING_EFFORT, INTEGER, STRING, STRING_LIST,
-};
+use crate::setting_type::{SettingType, BOOLEAN, INTEGER, STRING, STRING_LIST};
 use crate::store::SettingsStore;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -26,21 +24,17 @@ pub enum SettingKey {
     LlmBaseUrl,
     LlmModels,
     LlmMaxToolRounds,
-    LlmContextMaxTurns,
     LlmToolMaxTokens,
     LlmFinalMaxTokens,
     LlmContextMax,
     LlmContextReserve,
     LlmTimeoutSecs,
-    LlmProvider,
-    LlmParallelSlots,
     LlmApiKey,
     LlmThinkingEnabled,
-    LlmThinkingEffort,
 }
 
 impl SettingKey {
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 22] = [
         Self::PingerTimeoutMs,
         Self::PingerRetryAttempts,
         Self::PingerRetryDelayMs,
@@ -56,17 +50,13 @@ impl SettingKey {
         Self::LlmBaseUrl,
         Self::LlmModels,
         Self::LlmMaxToolRounds,
-        Self::LlmContextMaxTurns,
         Self::LlmToolMaxTokens,
         Self::LlmFinalMaxTokens,
         Self::LlmContextMax,
         Self::LlmContextReserve,
         Self::LlmTimeoutSecs,
-        Self::LlmProvider,
-        Self::LlmParallelSlots,
         Self::LlmApiKey,
         Self::LlmThinkingEnabled,
-        Self::LlmThinkingEffort,
     ];
 
     pub fn from_key(key: &str) -> Result<Self, String> {
@@ -93,17 +83,13 @@ impl SettingKey {
             Self::LlmBaseUrl => "llm_base_url",
             Self::LlmModels => "llm_models",
             Self::LlmMaxToolRounds => "llm_max_tool_rounds",
-            Self::LlmContextMaxTurns => "llm_context_max_turns",
             Self::LlmToolMaxTokens => "llm_tool_max_tokens",
             Self::LlmFinalMaxTokens => "llm_final_max_tokens",
             Self::LlmContextMax => "llm_context_max",
             Self::LlmContextReserve => "llm_context_reserve",
             Self::LlmTimeoutSecs => "llm_timeout_secs",
-            Self::LlmProvider => "llm_provider",
-            Self::LlmParallelSlots => "llm_parallel_slots",
             Self::LlmApiKey => "llm_api_key",
             Self::LlmThinkingEnabled => "llm_thinking_enabled",
-            Self::LlmThinkingEffort => "llm_thinking_effort",
         }
     }
 
@@ -118,15 +104,11 @@ impl SettingKey {
             | Self::PlayersOutlierFloor
             | Self::DnsCacheTtlMinutes
             | Self::LlmMaxToolRounds
-            | Self::LlmContextMaxTurns
             | Self::LlmToolMaxTokens
             | Self::LlmFinalMaxTokens
             | Self::LlmContextMax
             | Self::LlmContextReserve
-            | Self::LlmTimeoutSecs
-            | Self::LlmParallelSlots => &INTEGER,
-            Self::LlmProvider => &ENUM_LLM_PROVIDER,
-            Self::LlmThinkingEffort => &ENUM_LLM_THINKING_EFFORT,
+            | Self::LlmTimeoutSecs => &INTEGER,
             Self::LlmModels => &STRING_LIST,
             _ => &STRING,
         }
@@ -148,20 +130,16 @@ impl SettingKey {
             Self::WwwOrigin => json!(""),
             Self::LlmBaseUrl => json!(""),
             Self::LlmModels => {
-                json!(["openrouter/free", "deepseek/deepseek-v4-flash"])
+                json!(["gpt-4o-mini"])
             }
             Self::LlmMaxToolRounds => json!(8),
-            Self::LlmContextMaxTurns => json!(10),
             Self::LlmToolMaxTokens => json!(1024),
             Self::LlmFinalMaxTokens => json!(2048),
             Self::LlmContextMax => json!(16384),
             Self::LlmContextReserve => json!(2048),
             Self::LlmTimeoutSecs => json!(60),
-            Self::LlmProvider => json!("llama_cpp"),
-            Self::LlmParallelSlots => json!(2),
             Self::LlmApiKey => json!(""),
             Self::LlmThinkingEnabled => json!(true),
-            Self::LlmThinkingEffort => json!("medium"),
         }
     }
 
@@ -214,13 +192,11 @@ impl SettingKey {
                 Ok(())
             }
             Self::LlmMaxToolRounds
-            | Self::LlmContextMaxTurns
             | Self::LlmToolMaxTokens
             | Self::LlmFinalMaxTokens
             | Self::LlmContextMax
             | Self::LlmContextReserve
-            | Self::LlmTimeoutSecs
-            | Self::LlmParallelSlots => {
+            | Self::LlmTimeoutSecs => {
                 if value.as_u64().unwrap_or(0) == 0 {
                     return Err(format!("{} must be greater than 0", self.key()));
                 }
@@ -247,9 +223,7 @@ impl SettingKey {
             | Self::PingerRetryDelayMs
             | Self::DnsCacheTtlMinutes
             | Self::SignUpEnabled
-            | Self::LlmThinkingEnabled
-            | Self::LlmThinkingEffort
-            | Self::LlmProvider => Ok(()),
+            | Self::LlmThinkingEnabled => Ok(()),
         }
     }
 

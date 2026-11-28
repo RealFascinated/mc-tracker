@@ -8,9 +8,7 @@ pub use derived::{
     victoriametrics_import_url, LLM_API_KEY_MASK, VITE_DEV_ORIGIN,
 };
 pub use registry::{validate_metrics_push_cron, SettingKey, SettingSideEffects};
-pub use setting_type::{
-    BooleanType, EnumType, IntegerType, SettingType, StringListType, StringType,
-};
+pub use setting_type::{BooleanType, IntegerType, SettingType, StringListType, StringType};
 pub use store::{SettingItem, SettingsError, SettingsStore, SharedSettingsStore};
 
 #[cfg(test)]
@@ -21,7 +19,7 @@ mod tests {
 
     #[test]
     fn string_list_type_round_trips() {
-        let value = json!(["openrouter/free", "deepseek/deepseek-v4-flash"]);
+        let value = json!(["gpt-4o-mini", "gpt-4o"]);
         StringListType.validate(&value).unwrap();
         let stored = StringListType.serialize_stored(&value).unwrap();
         assert_eq!(StringListType.parse_stored(&stored).unwrap(), value);

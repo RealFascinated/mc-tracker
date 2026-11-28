@@ -8,10 +8,10 @@ pub mod traits;
 pub mod types;
 
 pub use agent::AgentLoop;
-pub use config::{AgentConfig, LlmProvider, ThinkingEffort};
+pub use config::AgentConfig;
 pub use error::ChatError;
 pub use llm::OpenAiLlmClient;
 pub use llm::{ChatMessage, MessageRole};
 pub use tools::ToolRegistry;
-pub use traits::{ChatToolDeps, LlmClient, TrackerRead};
+pub use traits::{ChatToolDeps, LlmClient, SummaryStore, TrackerRead};
 pub use types::{AgentChatRequest, ChatAgent};

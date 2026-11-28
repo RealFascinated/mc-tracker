@@ -679,19 +679,15 @@ const SETTING_DEFS = [
   { key: "sign_up_enabled", type: "BOOLEAN", value: true },
   { key: "www_origin", type: "STRING", value: "http://localhost:5173" },
   { key: "llm_base_url", type: "STRING", value: "http://localhost:8080/v1" },
-  { key: "llm_models", type: "STRING_LIST", value: ["openrouter/free", "deepseek/deepseek-v4-flash"] },
+  { key: "llm_models", type: "STRING_LIST", value: ["gpt-4o-mini"] },
   { key: "llm_max_tool_rounds", type: "INTEGER", value: 8 },
-  { key: "llm_context_max_turns", type: "INTEGER", value: 10 },
   { key: "llm_tool_max_tokens", type: "INTEGER", value: 1_024 },
   { key: "llm_final_max_tokens", type: "INTEGER", value: 2_048 },
   { key: "llm_context_max", type: "INTEGER", value: 16_384 },
   { key: "llm_context_reserve", type: "INTEGER", value: 2_048 },
   { key: "llm_timeout_secs", type: "INTEGER", value: 60 },
-  { key: "llm_provider", type: "ENUM", value: "llama_cpp" },
-  { key: "llm_parallel_slots", type: "INTEGER", value: 2 },
   { key: "llm_api_key", type: "STRING", value: "********" },
   { key: "llm_thinking_enabled", type: "BOOLEAN", value: true },
-  { key: "llm_thinking_effort", type: "ENUM", value: "medium" },
 ].map((item, index) => ({ ...item, updatedAt: iso(NOW - index * 3_600) }));
 
 const settingsByKey = new Map(SETTING_DEFS.map((item) => [item.key, item]));

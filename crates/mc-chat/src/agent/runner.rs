@@ -7,6 +7,7 @@ use mc_api_types::{ChatStreamEvent, ChatToolCallRecord};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
+use crate::agent::compaction;
 use crate::agent::context::ContextBuilder;
 use crate::agent::stream::{finalize_stream_tool_calls, merge_stream_tool_calls};
 use crate::agent::tools_exec::execute_tool_calls;
@@ -21,6 +22,53 @@ use crate::tools::ToolRegistry;
 use crate::traits::{ChatToolDeps, LlmClient};
 use crate::types::AgentChatRequest;
 
+/// Summarizes older history into `request.summary` when the prompt nears the budget.
+/// On failure the history is left intact and the token-budget truncation applies instead.
+async fn compact_history(
+    llm: &dyn LlmClient,
+    config: &AgentConfig,
+    request: &mut AgentChatRequest,
+    tool_defs: &[crate::llm::types::ToolDefinition],
+    session_id: &Option<String>,
+) -> bool {
+    let system = ContextBuilder::system_message();
+    let new_message = ContextBuilder::user_message_content(request);
+    let compacted = match compaction::compact_if_needed(
+        llm,
+        config,
+        request,
+        &system,
+        tool_defs,
+        &new_message,
+    )
+    .await
+    {
+        Ok(Some(compacted)) => compacted,
+        Ok(None) => return false,
+        Err(err) => {
+            tracing::warn!(error = %err, session_id = session_id.as_deref(), "conversation compaction failed");
+            return false;
+        }
+    };
+    tracing::info!(
+        session_id = session_id.as_deref(),
+        covered = compacted.covered,
+        "conversation compacted"
+    );
+    if let Some(store) = &request.summary_store {
+        if let Err(err) = store
+            .save_summary(&compacted.summary, compacted.covered)
+            .await
+        {
+            tracing::error!(error = %err, "failed to persist conversation summary");
+        }
+    }
+    request.history.drain(..compacted.covered);
+    request.summary = Some(compacted.summary);
+    request.last_turn_prompt_tokens = None;
+    true
+}
+
 pub async fn run_unified_agent(
     llm: Arc<dyn LlmClient>,
     tools: ToolRegistry,
@@ -31,12 +79,14 @@ pub async fn run_unified_agent(
     cancel: CancellationToken,
 ) -> Result<(), ChatError> {
     validate_request(&request)?;
+    let mut request = request;
     let started = Instant::now();
     let session_id = session_id_for_llm(request.session_id.as_deref());
-    let end_user_id = request.end_user_id.clone();
     let tool_defs = tools.definitions();
-    let (mut messages, context_truncated) =
-        ContextBuilder::build_prompt_messages(&config, &request);
+    let compacted =
+        compact_history(llm.as_ref(), &config, &mut request, &tool_defs, &session_id).await;
+    let (mut messages, built_truncated) = ContextBuilder::build_prompt_messages(&config, &request);
+    let context_truncated = built_truncated || compacted;
     let mut tool_trace = Vec::new();
     let mut turn_usage = TurnUsageAccumulator::new(request.session_tokens_used);
     let mut recovery_used = false;
@@ -59,8 +109,6 @@ pub async fn run_unified_agent(
             &config,
             &messages,
             &tool_defs,
-            session_id.clone(),
-            end_user_id.clone(),
             started,
             config.timeout,
             &tx,
@@ -122,8 +170,6 @@ pub async fn run_unified_agent(
                 &config,
                 &messages,
                 &tool_defs,
-                session_id.clone(),
-                end_user_id.clone(),
                 &mut turn_usage,
             )
             .await?
@@ -162,8 +208,6 @@ async fn stream_with_tools(
     config: &AgentConfig,
     messages: &[ChatMessage],
     tool_defs: &[crate::llm::types::ToolDefinition],
-    session_id: Option<String>,
-    end_user_id: Option<String>,
     started: Instant,
     timeout: Duration,
     tx: &mpsc::Sender<Result<ChatStreamEvent, ChatError>>,
@@ -180,8 +224,6 @@ async fn stream_with_tools(
                 tool_choice: Some(ToolChoice::Auto),
                 stream: true,
                 options: LlmRequestOptions {
-                    session_id,
-                    end_user_id,
                     max_tokens: Some(config.final_max_tokens),
                     parse_tool_calls: false,
                 },
@@ -267,8 +309,6 @@ async fn recovery_tool_calls(
     config: &AgentConfig,
     messages: &[ChatMessage],
     tool_defs: &[crate::llm::types::ToolDefinition],
-    session_id: Option<String>,
-    end_user_id: Option<String>,
     usage: &mut TurnUsageAccumulator,
 ) -> Result<Option<Vec<ToolCall>>, ChatError> {
     let response = llm
@@ -281,8 +321,6 @@ async fn recovery_tool_calls(
                 tool_choice: Some(ToolChoice::Auto),
                 stream: false,
                 options: LlmRequestOptions {
-                    session_id,
-                    end_user_id,
                     max_tokens: Some(config.tool_max_tokens),
                     parse_tool_calls: true,
                 },
@@ -433,7 +471,7 @@ mod tests {
     use uuid::Uuid;
 
     use super::*;
-    use crate::config::{AgentConfig, LlmProvider};
+    use crate::config::AgentConfig;
     use crate::llm::types::{
         ChatCompletionChunk, ChatCompletionChunkChoice, ChatCompletionDelta, ChatCompletionRequest,
         ChatCompletionResponse,
@@ -521,10 +559,6 @@ mod tests {
 
     #[async_trait]
     impl LlmClient for ScriptLlm {
-        fn provider(&self, _config: &AgentConfig) -> LlmProvider {
-            LlmProvider::OpenAiCompatible
-        }
-
         async fn chat_completion(
             &self,
             _config: &AgentConfig,
@@ -557,7 +591,6 @@ mod tests {
                 finish_reason: finish,
             }],
             usage: None,
-            timings: None,
         }
     }
 
@@ -566,18 +599,13 @@ mod tests {
             llm_base_url: "http://localhost".into(),
             llm_models: vec!["test".into()],
             max_tool_rounds: 4,
-            context_max_turns: 10,
             tool_max_tokens: 256,
             final_max_tokens: 256,
             context_max: 4096,
             context_reserve: 512,
             timeout: Duration::from_secs(30),
-            provider: LlmProvider::OpenAiCompatible,
-            parallel_slots: 1,
             api_key: None,
-            www_origin: String::new(),
             thinking_enabled: true,
-            thinking_effort: crate::config::ThinkingEffort::Medium,
         }
     }
 
@@ -611,8 +639,9 @@ mod tests {
         let request = AgentChatRequest {
             message: "hi".into(),
             session_id: None,
-            end_user_id: None,
             history: vec![],
+            summary: None,
+            summary_store: None,
             context_server: None,
             session_tokens_used: 0,
             last_turn_prompt_tokens: None,
@@ -657,7 +686,6 @@ mod tests {
                         finish_reason: Some(FinishReason::Length),
                     }],
                     usage: None,
-                    timings: None,
                 },
             ]],
             calls: AtomicUsize::new(0),
@@ -666,8 +694,9 @@ mod tests {
         let request = AgentChatRequest {
             message: "hi".into(),
             session_id: None,
-            end_user_id: None,
             history: vec![],
+            summary: None,
+            summary_store: None,
             context_server: None,
             session_tokens_used: 0,
             last_turn_prompt_tokens: None,
@@ -707,8 +736,9 @@ mod tests {
         let request = AgentChatRequest {
             message: "hi".into(),
             session_id: None,
-            end_user_id: None,
             history: vec![],
+            summary: None,
+            summary_store: None,
             context_server: None,
             session_tokens_used: 0,
             last_turn_prompt_tokens: None,

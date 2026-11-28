@@ -60,6 +60,8 @@ diesel::table! {
         updated_at -> Timestamptz,
         tokens_used -> BigInt,
         last_prompt_tokens -> Integer,
+        summary -> Nullable<Text>,
+        summary_through_seq -> Integer,
     }
 }
 

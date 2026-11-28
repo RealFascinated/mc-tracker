@@ -1,5 +1,3 @@
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
 use std::pin::Pin;
 
 use async_trait::async_trait;
@@ -7,7 +5,7 @@ use futures::{Stream, StreamExt};
 use reqwest::Client;
 use serde_json::json;
 
-use crate::config::{AgentConfig, LlmProvider};
+use crate::config::AgentConfig;
 use crate::error::ChatError;
 use crate::llm::types::{
     ChatCompletionChunk, ChatCompletionRequest, ChatCompletionResponse, ToolChoice,
@@ -35,7 +33,7 @@ impl OpenAiLlmClient {
         format!("{}/v1/chat/completions", config.base_url())
     }
 
-    fn build_body(config: &AgentConfig, request: &ChatCompletionRequest) -> serde_json::Value {
+    fn build_body(request: &ChatCompletionRequest) -> serde_json::Value {
         let mut body = json!({
             "model": request.model,
             "messages": request.messages,
@@ -60,50 +58,7 @@ impl OpenAiLlmClient {
             body["stream_options"] = json!({ "include_usage": true });
         }
 
-        apply_thinking(config, &mut body);
-
-        match config.provider {
-            LlmProvider::OpenRouter => {
-                if config.llm_models.len() > 1 {
-                    body["models"] = json!(config.llm_models);
-                }
-                if automatic_cache_control(&request.model) {
-                    body["cache_control"] = json!({ "type": "ephemeral" });
-                }
-                if let Some(session_id) = &request.options.session_id {
-                    body["session_id"] = json!(session_id);
-                }
-                if let Some(user_id) = &request.options.end_user_id {
-                    body["user"] = json!(user_id);
-                }
-                if request.tools.is_some() {
-                    body["provider"] = json!({ "require_parameters": true });
-                }
-            }
-            LlmProvider::LlamaCpp => {
-                body["cache_prompt"] = json!(true);
-                if let Some(session_id) = &request.options.session_id {
-                    if config.parallel_slots > 0 {
-                        body["id_slot"] =
-                            json!(slot_for_session(session_id, config.parallel_slots));
-                    }
-                }
-            }
-            LlmProvider::OpenAiCompatible => {}
-        }
-
         body
-    }
-
-    fn apply_openrouter_headers(
-        config: &AgentConfig,
-        mut req: reqwest::RequestBuilder,
-    ) -> reqwest::RequestBuilder {
-        let origin = config.www_origin.trim();
-        if !origin.is_empty() {
-            req = req.header("HTTP-Referer", origin);
-        }
-        req.header("X-OpenRouter-Title", "mc-tracker")
     }
 
     fn apply_auth(
@@ -121,18 +76,13 @@ impl OpenAiLlmClient {
         config: &AgentConfig,
         request: ChatCompletionRequest,
     ) -> Result<ChatCompletionResponse, ChatError> {
-        let body = Self::build_body(config, &request);
+        let body = Self::build_body(&request);
         let req = self
             .client
             .post(Self::url(config))
             .timeout(config.timeout)
             .json(&body);
         let req = Self::apply_auth(config, req);
-        let req = if config.provider == LlmProvider::OpenRouter {
-            Self::apply_openrouter_headers(config, req)
-        } else {
-            req
-        };
         let response = req
             .send()
             .await
@@ -149,50 +99,8 @@ impl OpenAiLlmClient {
     }
 }
 
-fn slot_for_session(session_id: &str, parallel_slots: u32) -> i32 {
-    let mut hasher = DefaultHasher::new();
-    session_id.hash(&mut hasher);
-    (hasher.finish() % parallel_slots as u64) as i32
-}
-
-/// OpenRouter automatic caching via top-level `cache_control` is Anthropic-only.
-fn automatic_cache_control(model: &str) -> bool {
-    let model = model.strip_prefix('~').unwrap_or(model);
-    model.starts_with("anthropic/")
-}
-
-fn apply_thinking(config: &AgentConfig, body: &mut serde_json::Value) {
-    match config.provider {
-        LlmProvider::OpenRouter => {
-            body["reasoning"] = if config.thinking_enabled {
-                json!({ "effort": config.thinking_effort.as_api_str() })
-            } else {
-                json!({ "effort": "none" })
-            };
-        }
-        LlmProvider::LlamaCpp => {
-            if config.thinking_enabled {
-                body["chat_template_kwargs"] = json!({
-                    "enable_thinking": true
-                });
-                body["thinking_budget_tokens"] =
-                    json!(config.thinking_effort.llama_thinking_budget_tokens());
-            } else {
-                body["chat_template_kwargs"] = json!({
-                    "enable_thinking": false
-                });
-            }
-        }
-        LlmProvider::OpenAiCompatible => {}
-    }
-}
-
 #[async_trait]
 impl LlmClient for OpenAiLlmClient {
-    fn provider(&self, config: &AgentConfig) -> LlmProvider {
-        config.provider
-    }
-
     async fn chat_completion(
         &self,
         config: &AgentConfig,
@@ -207,18 +115,13 @@ impl LlmClient for OpenAiLlmClient {
         request: ChatCompletionRequest,
     ) -> Result<Pin<Box<dyn Stream<Item = Result<ChatCompletionChunk, ChatError>> + Send>>, ChatError>
     {
-        let body = Self::build_body(config, &request);
+        let body = Self::build_body(&request);
         let req = self
             .client
             .post(Self::url(config))
             .timeout(config.timeout)
             .json(&body);
         let req = Self::apply_auth(config, req);
-        let req = if config.provider == LlmProvider::OpenRouter {
-            Self::apply_openrouter_headers(config, req)
-        } else {
-            req
-        };
         let response = req
             .send()
             .await
@@ -282,212 +185,19 @@ fn parse_sse_frame(frame: &str) -> Option<ChatCompletionChunk> {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use super::*;
-    use crate::config::ThinkingEffort;
     use crate::llm::types::LlmRequestOptions;
-
-    fn test_config(provider: LlmProvider, base_url: &str) -> AgentConfig {
-        AgentConfig {
-            llm_base_url: base_url.into(),
-            llm_models: vec!["test".into()],
-            max_tool_rounds: 8,
-            context_max_turns: 10,
-            tool_max_tokens: 1024,
-            final_max_tokens: 2048,
-            context_max: 16384,
-            context_reserve: 2048,
-            timeout: Duration::from_secs(1),
-            provider,
-            parallel_slots: 2,
-            api_key: None,
-            www_origin: String::new(),
-            thinking_enabled: true,
-            thinking_effort: ThinkingEffort::Medium,
-        }
-    }
 
     #[test]
     fn streaming_request_requests_usage_chunk() {
-        let config = test_config(LlmProvider::LlamaCpp, "http://localhost");
-        let body = OpenAiLlmClient::build_body(
-            &config,
-            &ChatCompletionRequest {
-                model: "test".into(),
-                messages: vec![],
-                tools: None,
-                tool_choice: None,
-                stream: true,
-                options: LlmRequestOptions::default(),
-            },
-        );
+        let body = OpenAiLlmClient::build_body(&ChatCompletionRequest {
+            model: "test".into(),
+            messages: vec![],
+            tools: None,
+            tool_choice: None,
+            stream: true,
+            options: LlmRequestOptions::default(),
+        });
         assert_eq!(body["stream_options"]["include_usage"], true);
-    }
-
-    #[test]
-    fn openrouter_request_includes_models_fallback_list() {
-        let mut config = test_config(LlmProvider::OpenRouter, "https://openrouter.ai/api");
-        config.llm_models = vec![
-            "openrouter/free".into(),
-            "deepseek/deepseek-v4-flash".into(),
-        ];
-        let body = OpenAiLlmClient::build_body(
-            &config,
-            &ChatCompletionRequest {
-                model: "openrouter/free".into(),
-                messages: vec![],
-                tools: None,
-                tool_choice: None,
-                stream: false,
-                options: LlmRequestOptions::default(),
-            },
-        );
-        assert_eq!(body["model"], "openrouter/free");
-        assert_eq!(
-            body["models"],
-            json!(["openrouter/free", "deepseek/deepseek-v4-flash"])
-        );
-    }
-
-    #[test]
-    fn openrouter_anthropic_request_includes_cache_control() {
-        let config = test_config(LlmProvider::OpenRouter, "https://openrouter.ai/api");
-        let body = OpenAiLlmClient::build_body(
-            &config,
-            &ChatCompletionRequest {
-                model: "anthropic/claude-sonnet-4".into(),
-                messages: vec![],
-                tools: None,
-                tool_choice: None,
-                stream: false,
-                options: LlmRequestOptions {
-                    session_id: Some("session-abc".into()),
-                    ..Default::default()
-                },
-            },
-        );
-        assert_eq!(body["cache_control"]["type"], "ephemeral");
-        assert_eq!(body["session_id"], "session-abc");
-        assert!(body.get("cache_prompt").is_none());
-    }
-
-    #[test]
-    fn llama_request_includes_cache_prompt_and_slot() {
-        let config = test_config(LlmProvider::LlamaCpp, "http://localhost:8080");
-        let body = OpenAiLlmClient::build_body(
-            &config,
-            &ChatCompletionRequest {
-                model: "default".into(),
-                messages: vec![],
-                tools: None,
-                tool_choice: None,
-                stream: false,
-                options: LlmRequestOptions {
-                    session_id: Some("session-abc".into()),
-                    ..Default::default()
-                },
-            },
-        );
-        assert_eq!(body["cache_prompt"], true);
-        assert!(body["id_slot"].is_number());
-        assert!(body.get("cache_control").is_none());
-    }
-
-    #[test]
-    fn openrouter_request_includes_user_and_provider_require_parameters() {
-        let config = test_config(LlmProvider::OpenRouter, "https://openrouter.ai/api");
-        let body = OpenAiLlmClient::build_body(
-            &config,
-            &ChatCompletionRequest {
-                model: "openrouter/free".into(),
-                messages: vec![],
-                tools: Some(vec![]),
-                tool_choice: None,
-                stream: false,
-                options: LlmRequestOptions {
-                    end_user_id: Some("user-123".into()),
-                    ..Default::default()
-                },
-            },
-        );
-        assert_eq!(body["user"], "user-123");
-        assert_eq!(body["provider"]["require_parameters"], true);
-    }
-
-    #[test]
-    fn openrouter_thinking_enabled_sends_effort() {
-        let mut config = test_config(LlmProvider::OpenRouter, "https://openrouter.ai/api");
-        config.thinking_enabled = true;
-        config.thinking_effort = ThinkingEffort::High;
-        let body = OpenAiLlmClient::build_body(
-            &config,
-            &ChatCompletionRequest {
-                model: "openrouter/free".into(),
-                messages: vec![],
-                tools: None,
-                tool_choice: None,
-                stream: false,
-                options: LlmRequestOptions::default(),
-            },
-        );
-        assert_eq!(body["reasoning"]["effort"], "high");
-    }
-
-    #[test]
-    fn openrouter_thinking_disabled_sends_effort_none() {
-        let mut config = test_config(LlmProvider::OpenRouter, "https://openrouter.ai/api");
-        config.thinking_enabled = false;
-        let body = OpenAiLlmClient::build_body(
-            &config,
-            &ChatCompletionRequest {
-                model: "openrouter/free".into(),
-                messages: vec![],
-                tools: None,
-                tool_choice: None,
-                stream: false,
-                options: LlmRequestOptions::default(),
-            },
-        );
-        assert_eq!(body["reasoning"]["effort"], "none");
-    }
-
-    #[test]
-    fn llama_thinking_enabled_sets_template_kwargs_and_budget() {
-        let mut config = test_config(LlmProvider::LlamaCpp, "http://localhost:8080");
-        config.thinking_enabled = true;
-        config.thinking_effort = ThinkingEffort::Low;
-        let body = OpenAiLlmClient::build_body(
-            &config,
-            &ChatCompletionRequest {
-                model: "default".into(),
-                messages: vec![],
-                tools: None,
-                tool_choice: None,
-                stream: false,
-                options: LlmRequestOptions::default(),
-            },
-        );
-        assert_eq!(body["chat_template_kwargs"]["enable_thinking"], true);
-        assert_eq!(body["thinking_budget_tokens"], 1024);
-    }
-
-    #[test]
-    fn openrouter_headers_include_referer_and_title() {
-        let mut config = test_config(LlmProvider::OpenRouter, "https://openrouter.ai/api");
-        config.www_origin = "https://tracker.example.com".into();
-        let req = OpenAiLlmClient::apply_openrouter_headers(
-            &config,
-            Client::new().post("https://openrouter.ai/api/v1/chat/completions"),
-        );
-        let built = req.build().unwrap();
-        assert_eq!(
-            built.headers().get("HTTP-Referer").unwrap(),
-            "https://tracker.example.com"
-        );
-        assert_eq!(
-            built.headers().get("X-OpenRouter-Title").unwrap(),
-            "mc-tracker"
-        );
     }
 }

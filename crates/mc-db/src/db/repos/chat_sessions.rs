@@ -37,6 +37,48 @@ pub async fn get_usage(pool: &DbPool, session_id: Uuid) -> Result<ChatSessionUsa
     })
 }
 
+/// Rolling conversation summary covering every turn with `seq <= through_seq`.
+#[derive(Debug, Clone)]
+pub struct ChatSessionSummaryRow {
+    pub summary: String,
+    pub through_seq: i32,
+}
+
+pub async fn get_summary(
+    pool: &DbPool,
+    session_id: Uuid,
+) -> Result<Option<ChatSessionSummaryRow>, DbError> {
+    let mut conn = get_conn(pool).await?;
+    let row: (Option<String>, i32) = chat_sessions::table
+        .filter(chat_sessions::id.eq(session_id))
+        .select((chat_sessions::summary, chat_sessions::summary_through_seq))
+        .first(&mut conn)
+        .await
+        .map_err(db_err)?;
+    Ok(row.0.map(|summary| ChatSessionSummaryRow {
+        summary,
+        through_seq: row.1,
+    }))
+}
+
+pub async fn set_summary(
+    pool: &DbPool,
+    session_id: Uuid,
+    summary: &str,
+    through_seq: i32,
+) -> Result<(), DbError> {
+    let mut conn = get_conn(pool).await?;
+    diesel::update(chat_sessions::table.filter(chat_sessions::id.eq(session_id)))
+        .set((
+            chat_sessions::summary.eq(Some(summary)),
+            chat_sessions::summary_through_seq.eq(through_seq),
+        ))
+        .execute(&mut conn)
+        .await
+        .map_err(db_err)?;
+    Ok(())
+}
+
 pub async fn add_turn_tokens(
     pool: &DbPool,
     session_id: Uuid,

@@ -1,3 +1,4 @@
+use crate::agent::compaction::SUMMARY_MESSAGE_PREFIX;
 use crate::config::AgentConfig;
 use crate::llm::types::{ChatMessage, MessageRole};
 use crate::prompt::system_prompt;
@@ -8,20 +9,36 @@ pub struct ContextBuilder;
 const USAGE_TRIM_THRESHOLD_PCT: u32 = 85;
 
 impl ContextBuilder {
-    pub fn build_prompt_messages(
-        config: &AgentConfig,
-        request: &AgentChatRequest,
-    ) -> (Vec<ChatMessage>, bool) {
-        let mut messages = vec![ChatMessage {
+    pub fn system_message() -> ChatMessage {
+        ChatMessage {
             role: MessageRole::System,
             content: Some(system_prompt()),
             tool_calls: None,
             tool_call_id: None,
-        }];
+        }
+    }
+
+    pub fn user_message_content(request: &AgentChatRequest) -> String {
+        user_message_content(request)
+    }
+
+    pub fn build_prompt_messages(
+        config: &AgentConfig,
+        request: &AgentChatRequest,
+    ) -> (Vec<ChatMessage>, bool) {
+        let mut messages = vec![Self::system_message()];
+
+        if let Some(summary) = &request.summary {
+            messages.push(ChatMessage {
+                role: MessageRole::System,
+                content: Some(format!("{SUMMARY_MESSAGE_PREFIX}{summary}")),
+                tool_calls: None,
+                tool_call_id: None,
+            });
+        }
 
         let mut history_messages: Vec<ChatMessage> = request.history.clone();
-        let mut truncated =
-            truncate_turn_pairs(&mut history_messages, config.context_max_turns as usize);
+        let mut truncated = false;
 
         if should_trim_from_last_usage(config, request.last_turn_prompt_tokens)
             && truncate_one_turn_pair(&mut history_messages)
@@ -32,7 +49,7 @@ impl ContextBuilder {
         messages.extend(history_messages);
         messages.push(ChatMessage {
             role: MessageRole::User,
-            content: Some(user_message_content(request)),
+            content: Some(Self::user_message_content(request)),
             tool_calls: None,
             tool_call_id: None,
         });
@@ -65,26 +82,6 @@ fn user_message_content(request: &AgentChatRequest) -> String {
     )
 }
 
-fn truncate_turn_pairs(messages: &mut Vec<ChatMessage>, max_pairs: usize) -> bool {
-    let mut truncated = false;
-    loop {
-        let user_indices: Vec<usize> = messages
-            .iter()
-            .enumerate()
-            .filter(|(_, m)| m.role == MessageRole::User)
-            .map(|(i, _)| i)
-            .collect();
-        if user_indices.len() <= max_pairs {
-            break;
-        }
-        if !truncate_one_turn_pair(messages) {
-            break;
-        }
-        truncated = true;
-    }
-    truncated
-}
-
 fn truncate_one_turn_pair(messages: &mut Vec<ChatMessage>) -> bool {
     let user_indices: Vec<usize> = messages
         .iter()
@@ -104,34 +101,6 @@ fn truncate_one_turn_pair(messages: &mut Vec<ChatMessage>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::llm::types::ChatMessage;
-
-    #[test]
-    fn truncate_turn_pairs_drops_oldest() {
-        let mut messages = vec![
-            ChatMessage {
-                role: MessageRole::User,
-                content: Some("a".into()),
-                tool_calls: None,
-                tool_call_id: None,
-            },
-            ChatMessage {
-                role: MessageRole::Assistant,
-                content: Some("b".into()),
-                tool_calls: None,
-                tool_call_id: None,
-            },
-            ChatMessage {
-                role: MessageRole::User,
-                content: Some("c".into()),
-                tool_calls: None,
-                tool_call_id: None,
-            },
-        ];
-        assert!(truncate_turn_pairs(&mut messages, 1));
-        assert_eq!(messages.len(), 1);
-        assert_eq!(messages[0].content.as_deref(), Some("c"));
-    }
 
     #[test]
     fn usage_trim_when_last_prompt_near_limit() {
@@ -139,18 +108,13 @@ mod tests {
             llm_base_url: String::new(),
             llm_models: vec![],
             max_tool_rounds: 1,
-            context_max_turns: 10,
             tool_max_tokens: 1,
             final_max_tokens: 1,
             context_max: 1_000,
             context_reserve: 0,
             timeout: std::time::Duration::from_secs(1),
-            provider: crate::config::LlmProvider::OpenAiCompatible,
-            parallel_slots: 0,
             api_key: None,
-            www_origin: String::new(),
             thinking_enabled: false,
-            thinking_effort: crate::config::ThinkingEffort::Medium,
         };
         assert!(should_trim_from_last_usage(&config, Some(900)));
         assert!(!should_trim_from_last_usage(&config, Some(100)));

@@ -1,9 +1,11 @@
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::pin::Pin;
+use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use async_trait::async_trait;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::sse::{Event, KeepAlive, Sse};
@@ -15,7 +17,7 @@ use mc_api_types::{
     ApiError, ApiErrorCode, ChatRequest, ChatSessionDetailResponse, ChatSessionListItem,
     ChatSessionListResponse, ChatSessionTurn, ChatStreamEvent,
 };
-use mc_chat::{AgentChatRequest, ChatMessage, MessageRole};
+use mc_chat::{AgentChatRequest, ChatError, ChatMessage, MessageRole, SummaryStore};
 use mc_db::db::repos::chat_messages;
 use mc_db::db::repos::chat_sessions;
 use mc_db::model::chat_quota_exempt;
@@ -166,11 +168,32 @@ async fn post_chat(
         }
     };
 
+    let summary = match chat_sessions::get_summary(&state.pool, body.session_id).await {
+        Ok(summary) => summary,
+        Err(_) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ApiError::new(
+                    ApiErrorCode::InternalError,
+                    "failed to load session",
+                )),
+            )
+                .into_response();
+        }
+    };
+    let through_seq = summary.as_ref().map_or(0, |s| s.through_seq);
+    let tail_turns: Vec<ChatTurnRow> = turns.into_iter().filter(|t| t.seq > through_seq).collect();
+
     let request = AgentChatRequest {
         message: body.message,
         session_id: Some(body.session_id.to_string()),
-        end_user_id: Some(user.id.to_string()),
-        history: turns_to_messages(&turns),
+        summary: summary.map(|s| s.summary),
+        history: turns_to_messages(&tail_turns),
+        summary_store: Some(Arc::new(SessionSummaryStore {
+            pool: state.pool.clone(),
+            session_id: body.session_id,
+            tail_seqs: tail_turns.iter().map(|t| t.seq).collect(),
+        })),
         context_server: body.context_server,
         session_tokens_used: session_usage.tokens_used,
         last_turn_prompt_tokens: if session_usage.last_prompt_tokens > 0 {
@@ -312,6 +335,36 @@ async fn post_chat(
     Sse::new(event_stream)
         .keep_alive(KeepAlive::default())
         .into_response()
+}
+
+/// Persists compaction summaries for one session. `tail_seqs` are the `seq` values of the
+/// history turns sent to the agent, so a covered-message count maps to a stored position.
+struct SessionSummaryStore {
+    pool: mc_db::db::DbPool,
+    session_id: Uuid,
+    tail_seqs: Vec<i32>,
+}
+
+impl std::fmt::Debug for SessionSummaryStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SessionSummaryStore")
+            .field("session_id", &self.session_id)
+            .finish_non_exhaustive()
+    }
+}
+
+#[async_trait]
+impl SummaryStore for SessionSummaryStore {
+    async fn save_summary(&self, summary: &str, covered: usize) -> Result<(), ChatError> {
+        let through_seq = covered
+            .checked_sub(1)
+            .and_then(|index| self.tail_seqs.get(index))
+            .copied()
+            .ok_or_else(|| ChatError::InvalidRequest("summary covers no turns".into()))?;
+        chat_sessions::set_summary(&self.pool, self.session_id, summary, through_seq)
+            .await
+            .map_err(|err| ChatError::Llm(err.to_string()))
+    }
 }
 
 struct CancelOnDrop<S> {

@@ -94,44 +94,6 @@ impl SettingType for IntegerType {
     }
 }
 
-pub struct EnumType {
-    pub allowed: &'static [&'static str],
-}
-
-impl SettingType for EnumType {
-    fn name(&self) -> &'static str {
-        "ENUM"
-    }
-
-    fn validate(&self, value: &Value) -> Result<(), String> {
-        let Some(s) = value.as_str() else {
-            return Err("expected string value".into());
-        };
-        if self.allowed.contains(&s) {
-            Ok(())
-        } else {
-            Err(format!(
-                "invalid value: {s}; expected one of: {}",
-                self.allowed.join(", ")
-            ))
-        }
-    }
-
-    fn parse_stored(&self, raw: &str) -> Result<Value, String> {
-        let value = Value::String(raw.to_string());
-        self.validate(&value)?;
-        Ok(value)
-    }
-
-    fn serialize_stored(&self, value: &Value) -> Result<String, String> {
-        let s = value
-            .as_str()
-            .ok_or_else(|| "expected string value".to_string())?;
-        self.validate(value)?;
-        Ok(s.to_string())
-    }
-}
-
 pub struct StringListType;
 
 impl SettingType for StringListType {
@@ -174,11 +136,3 @@ pub static BOOLEAN: BooleanType = BooleanType;
 pub static STRING: StringType = StringType;
 pub static INTEGER: IntegerType = IntegerType;
 pub static STRING_LIST: StringListType = StringListType;
-
-pub static ENUM_LLM_PROVIDER: EnumType = EnumType {
-    allowed: &["llama_cpp", "openrouter", "openai_compatible"],
-};
-
-pub static ENUM_LLM_THINKING_EFFORT: EnumType = EnumType {
-    allowed: &["low", "medium", "high"],
-};

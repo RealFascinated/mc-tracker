@@ -5,8 +5,6 @@ export type LlmModelEntry = {
   value: string;
 };
 
-export type ThinkingEffortId = "low" | "medium" | "high";
-
 export type SettingsFormValues = {
   pingerTimeoutMs: number;
   pingerRetryAttempts: number;
@@ -23,16 +21,12 @@ export type SettingsFormValues = {
   llmBaseUrl: string;
   llmModels: LlmModelEntry[];
   llmMaxToolRounds: number;
-  llmContextMaxTurns: number;
   llmToolMaxTokens: number;
   llmFinalMaxTokens: number;
   llmContextMax: number;
   llmContextReserve: number;
   llmTimeoutSecs: number;
-  llmProvider: string;
-  llmParallelSlots: number;
   llmThinkingEnabled: boolean;
-  llmThinkingEffort: ThinkingEffortId;
   llmApiKeyConfigured: boolean;
 };
 
@@ -55,16 +49,12 @@ const FIELD_KEYS: Record<
   llmBaseUrl: "llm_base_url",
   llmModels: "llm_models",
   llmMaxToolRounds: "llm_max_tool_rounds",
-  llmContextMaxTurns: "llm_context_max_turns",
   llmToolMaxTokens: "llm_tool_max_tokens",
   llmFinalMaxTokens: "llm_final_max_tokens",
   llmContextMax: "llm_context_max",
   llmContextReserve: "llm_context_reserve",
   llmTimeoutSecs: "llm_timeout_secs",
-  llmProvider: "llm_provider",
-  llmParallelSlots: "llm_parallel_slots",
   llmThinkingEnabled: "llm_thinking_enabled",
-  llmThinkingEffort: "llm_thinking_effort",
 };
 
 function valueFromItem(
@@ -116,20 +106,14 @@ export function settingsListToFormValues(
     llmBaseUrl: valueFromItem(get("llm_base_url")!) as string,
     llmModels: parseStringList(get("llm_models")),
     llmMaxToolRounds: valueFromItem(get("llm_max_tool_rounds")!) as number,
-    llmContextMaxTurns: valueFromItem(get("llm_context_max_turns")!) as number,
     llmToolMaxTokens: valueFromItem(get("llm_tool_max_tokens")!) as number,
     llmFinalMaxTokens: valueFromItem(get("llm_final_max_tokens")!) as number,
     llmContextMax: valueFromItem(get("llm_context_max")!) as number,
     llmContextReserve: valueFromItem(get("llm_context_reserve")!) as number,
     llmTimeoutSecs: valueFromItem(get("llm_timeout_secs")!) as number,
-    llmProvider: valueFromItem(get("llm_provider")!) as string,
-    llmParallelSlots: valueFromItem(get("llm_parallel_slots")!) as number,
     llmThinkingEnabled: get("llm_thinking_enabled")
       ? (valueFromItem(get("llm_thinking_enabled")!) as boolean)
       : true,
-    llmThinkingEffort: (get("llm_thinking_effort")
-      ? (valueFromItem(get("llm_thinking_effort")!) as string)
-      : "medium") as ThinkingEffortId,
     llmApiKeyConfigured: apiKeyConfigured,
   };
 }

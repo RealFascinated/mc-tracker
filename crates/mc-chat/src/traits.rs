@@ -9,7 +9,7 @@ use mc_api_types::{
 };
 use mc_insights::InsightsChat;
 
-use crate::config::{AgentConfig, LlmProvider};
+use crate::config::AgentConfig;
 use crate::error::ChatError;
 use crate::llm::{
     ChatCompletionChunk, ChatCompletionRequest, ChatCompletionResponse, ToolDefinition,
@@ -45,8 +45,6 @@ pub trait ChatTool: Send + Sync {
 
 #[async_trait]
 pub trait LlmClient: Send + Sync {
-    fn provider(&self, config: &AgentConfig) -> LlmProvider;
-
     async fn chat_completion(
         &self,
         config: &AgentConfig,
@@ -58,4 +56,11 @@ pub trait LlmClient: Send + Sync {
         config: &AgentConfig,
         request: ChatCompletionRequest,
     ) -> Result<Pin<Box<dyn Stream<Item = Result<ChatCompletionChunk, ChatError>> + Send>>, ChatError>;
+}
+
+/// Persists a conversation summary produced by compaction.
+#[async_trait]
+pub trait SummaryStore: Send + Sync + std::fmt::Debug {
+    /// Stores `summary` as covering the first `covered` messages of the request history.
+    async fn save_summary(&self, summary: &str, covered: usize) -> Result<(), ChatError>;
 }
