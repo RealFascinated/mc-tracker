@@ -23,8 +23,14 @@ export function ThemeSwitcher({ className }: { className?: string }) {
           variant="ghost"
           size="icon"
           className={className}
-          onClick={() => {
-            setTheme(nextTheme, { transition: true });
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            setTheme(nextTheme, {
+              transitionOrigin: {
+                x: rect.left + rect.width / 2,
+                y: rect.top + rect.height / 2,
+              },
+            });
           }}
           aria-label={label}
         >

@@ -72,8 +72,8 @@ function ThemeProvider({ children }: { children: React.ReactNode }) {
         });
       };
 
-      if (options?.transition && resolvedChanges) {
-        startThemeViewTransition(apply);
+      if (options?.transitionOrigin && resolvedChanges) {
+        startThemeViewTransition(apply, options.transitionOrigin);
         return;
       }
 

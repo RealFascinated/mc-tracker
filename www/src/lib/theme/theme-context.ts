@@ -6,7 +6,8 @@ export type ThemePreference = "dark" | "light" | "system";
 export type ResolvedTheme = "dark" | "light";
 
 export type SetThemeOptions = {
-  transition?: boolean;
+  /** Animate the change as a circle expanding from this viewport point. */
+  transitionOrigin?: { x: number; y: number };
 };
 
 export type ThemeContextValue = {
