@@ -454,7 +454,7 @@
     }
 
     .dashboard-time-controls-segment {
-      @apply shrink-0 gap-1 px-2;
+      @apply shrink-0 gap-1;
     }
   }
 
@@ -846,15 +846,6 @@
     }
   }
 
-  @media (max-width: 47.999rem) {
-    .dashboard-time-controls-segment--range {
-      @apply px-1.5;
-    }
-
-    .dashboard-time-controls-segment--manual {
-      @apply px-1.5;
-    }
-  }
 }
 
 .uplot {
