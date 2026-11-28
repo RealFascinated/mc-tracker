@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import { MessageCircleIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "cnfast";
 import {
   Tooltip,
   TooltipContent,
@@ -20,31 +21,43 @@ const TrackerChatWidget = lazy(() =>
  */
 export function DeferredChatWidget() {
   const [open, setOpen] = useState(false);
+  // Mount the widget on first open and keep it mounted, so the chat session
+  // survives close and the close transition can play.
+  const [loaded, setLoaded] = useState(false);
 
-  if (!open) {
-    return (
+  return (
+    <>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             type="button"
             variant="ghost"
             size="icon-lg"
-            className="fixed right-6 bottom-6 z-50 size-12 rounded-full bg-foreground text-background transition-colors hover:bg-foreground/90 hover:text-background"
             aria-label="Open chat"
-            onClick={() => setOpen(true)}
+            aria-hidden={open}
+            tabIndex={open ? -1 : undefined}
+            className={cn(
+              "fixed right-6 bottom-6 z-50 size-12 rounded-full bg-foreground text-background transition-[background-color,opacity,scale,rotate] hover:bg-foreground/90 hover:text-background",
+              open
+                ? "pointer-events-none scale-50 -rotate-45 opacity-0 duration-150 ease-in"
+                : "scale-100 rotate-0 opacity-100 delay-75 duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]",
+            )}
+            onClick={() => {
+              setLoaded(true);
+              setOpen(true);
+            }}
           >
             <MessageCircleIcon className="size-5" aria-hidden />
           </Button>
         </TooltipTrigger>
-        <TooltipContent side="left">Chat</TooltipContent>
+        {open ? null : <TooltipContent side="left">Chat</TooltipContent>}
       </Tooltip>
-    );
-  }
 
-  // Stays mounted after the first open so the chat session survives close.
-  return (
-    <Suspense fallback={null}>
-      <TrackerChatWidget open onClose={() => setOpen(false)} />
-    </Suspense>
+      {loaded ? (
+        <Suspense fallback={null}>
+          <TrackerChatWidget open={open} onClose={() => setOpen(false)} />
+        </Suspense>
+      ) : null}
+    </>
   );
 }

@@ -28,8 +28,6 @@ type TrackerChatWidgetProps = {
 
 export function TrackerChatWidget({ open, onClose }: TrackerChatWidgetProps) {
   const { isLoading, isAuthenticated } = useAuth();
-  const [mounted, setMounted] = useState(open);
-  const [enterAnimationDone, setEnterAnimationDone] = useState(false);
   const [followUpSuggestionsExpanded, setFollowUpSuggestionsExpanded] =
     useState(true);
   const {
@@ -65,21 +63,6 @@ export function TrackerChatWidget({ open, onClose }: TrackerChatWidgetProps) {
   } = useChatWindowSize();
 
   useEffect(() => {
-    if (open) {
-      setMounted(true);
-      setEnterAnimationDone(false);
-    }
-  }, [open]);
-
-  useEffect(() => {
-    if (isResizing) {
-      setEnterAnimationDone(true);
-    }
-  }, [isResizing]);
-
-  const panelOpen = open;
-
-  useEffect(() => {
     if (!isAuthenticated) {
       cancelStream();
     }
@@ -101,129 +84,114 @@ export function TrackerChatWidget({ open, onClose }: TrackerChatWidgetProps) {
 
   return (
     <>
-      {mounted ? (
-        <div
-          style={{
-            width: chatWindowSize.width,
-            height: chatWindowSize.height,
-          }}
-          className={cn(
-            "fixed right-6 bottom-6 z-50 origin-bottom-right",
-            isResizing && "transition-none",
-            !isResizing &&
-              panelOpen &&
-              !enterAnimationDone &&
-              "duration-200 animate-in fade-in-0 slide-in-from-bottom-2 zoom-in-95",
-            !isResizing &&
-              !panelOpen &&
-              "pointer-events-none duration-200 animate-out fade-out-0 zoom-out-95 fill-mode-forwards",
-          )}
-          onAnimationEnd={(event) => {
-            if (event.target !== event.currentTarget) {
-              return;
-            }
-            if (panelOpen) {
-              setEnterAnimationDone(true);
-              return;
-            }
-            event.currentTarget.style.opacity = "0";
-            event.currentTarget.style.pointerEvents = "none";
-            setMounted(false);
-          }}
-        >
-          <DashboardCard className="flex h-full flex-col border-primary/25 shadow-2xl ring-1 ring-black/10 dark:border-primary/30 dark:ring-white/10">
-            {isResizable ? (
-              <button
-                type="button"
-                aria-label="Resize chat window"
-                className="absolute top-0 left-0 z-10 size-4 cursor-nwse-resize touch-none border-0 bg-transparent p-0"
-                onPointerDown={onResizePointerDown}
-              />
-            ) : null}
-            <TrackerChatHeader
-              isAuthenticated={isAuthenticated}
-              tokenUsage={tokenUsage}
-              sessionId={sessionId}
-              canStartNewChat={canStartNewChat}
-              displayPrefs={displayPrefs}
-              onShowToolCallsChange={setShowToolCalls}
-              onShowReasoningChange={setShowReasoning}
-              onLoadSession={loadSession}
-              onDeleteActiveSession={startNewChat}
-              onStartNewChat={startNewChat}
-              onClose={onClose}
+      <div
+        aria-hidden={!open}
+        inert={!open}
+        style={{
+          width: chatWindowSize.width,
+          height: chatWindowSize.height,
+        }}
+        className={cn(
+          "fixed right-6 bottom-6 z-50 origin-bottom-right transition-[opacity,scale,translate,visibility] will-change-transform",
+          "starting:translate-y-3 starting:scale-90 starting:opacity-0",
+          isResizing && "transition-none",
+          open
+            ? "visible translate-y-0 scale-100 opacity-100 duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+            : "pointer-events-none invisible translate-y-3 scale-90 opacity-0 duration-200 ease-[cubic-bezier(0.4,0,1,1)]",
+        )}
+      >
+        <DashboardCard className="flex h-full flex-col border-primary/25 shadow-2xl ring-1 ring-black/10 dark:border-primary/30 dark:ring-white/10">
+          {isResizable ? (
+            <button
+              type="button"
+              aria-label="Resize chat window"
+              className="absolute top-0 left-0 z-10 size-4 cursor-nwse-resize touch-none border-0 bg-transparent p-0"
+              onPointerDown={onResizePointerDown}
             />
+          ) : null}
+          <TrackerChatHeader
+            isAuthenticated={isAuthenticated}
+            tokenUsage={tokenUsage}
+            sessionId={sessionId}
+            canStartNewChat={canStartNewChat}
+            displayPrefs={displayPrefs}
+            onShowToolCallsChange={setShowToolCalls}
+            onShowReasoningChange={setShowReasoning}
+            onLoadSession={loadSession}
+            onDeleteActiveSession={startNewChat}
+            onStartNewChat={startNewChat}
+            onClose={onClose}
+          />
 
-            {!isAuthenticated ? (
-              <ChatAuthGate />
-            ) : (
-              <>
-                <div className="min-h-0 flex-1">
-                  <MessageScrollerProvider
-                    autoScroll
-                    defaultScrollPosition="end"
-                    scrollPreviousItemPeek={48}
-                  >
-                    <ChatAutoScroll
-                      messages={messages}
-                      isStreaming={isStreaming}
-                    />
-                    <MessageScroller className="min-h-0 flex-1">
-                      <MessageScrollerViewport>
-                        <MessageScrollerContent
-                          aria-busy={isStreaming}
-                          className="gap-3 p-4"
-                        >
-                          {messages.length === 0 ? (
-                            <ChatSuggestions
-                              key={`${sessionId}:0`}
-                              disabled={isStreaming || quotaExceeded}
-                              onPick={pickSuggestion}
-                              rotationKey={`${sessionId}:0`}
-                              serverName={serverContext?.serverName}
+          {!isAuthenticated ? (
+            <ChatAuthGate />
+          ) : (
+            <>
+              <div className="min-h-0 flex-1">
+                <MessageScrollerProvider
+                  autoScroll
+                  defaultScrollPosition="end"
+                  scrollPreviousItemPeek={48}
+                >
+                  <ChatAutoScroll
+                    messages={messages}
+                    isStreaming={isStreaming}
+                  />
+                  <MessageScroller className="min-h-0 flex-1">
+                    <MessageScrollerViewport>
+                      <MessageScrollerContent
+                        aria-busy={isStreaming}
+                        className="gap-3 p-4"
+                      >
+                        {messages.length === 0 ? (
+                          <ChatSuggestions
+                            key={`${sessionId}:0`}
+                            disabled={isStreaming || quotaExceeded}
+                            onPick={pickSuggestion}
+                            rotationKey={`${sessionId}:0`}
+                            serverName={serverContext?.serverName}
+                          />
+                        ) : (
+                          messages.map((message) => (
+                            <ChatBubble
+                              key={message.id}
+                              message={message}
+                              isStreaming={isStreaming}
+                              displayPrefs={displayPrefs}
+                              onRetry={retryMessage}
                             />
-                          ) : (
-                            messages.map((message) => (
-                              <ChatBubble
-                                key={message.id}
-                                message={message}
-                                isStreaming={isStreaming}
-                                displayPrefs={displayPrefs}
-                                onRetry={retryMessage}
-                              />
-                            ))
-                          )}
-                        </MessageScrollerContent>
-                      </MessageScrollerViewport>
-                      <MessageScrollerButton />
-                    </MessageScroller>
-                  </MessageScrollerProvider>
-                </div>
+                          ))
+                        )}
+                      </MessageScrollerContent>
+                    </MessageScrollerViewport>
+                    <MessageScrollerButton />
+                  </MessageScroller>
+                </MessageScrollerProvider>
+              </div>
 
-                <TrackerChatComposer
-                  sessionId={sessionId}
-                  messagesCount={messages.length}
-                  input={input}
-                  inputRef={inputRef}
-                  isStreaming={isStreaming}
-                  quotaExceeded={quotaExceeded}
-                  truncatedNotice={truncatedNotice}
-                  followUpSuggestionsExpanded={followUpSuggestionsExpanded}
-                  chatQuota={chatQuota}
-                  serverName={serverContext?.serverName}
-                  onInputChange={setInput}
-                  onSendMessage={sendMessage}
-                  onCancelStream={cancelStream}
-                  onPickSuggestion={pickSuggestion}
-                  onToggleFollowUpSuggestions={() =>
-                    setFollowUpSuggestionsExpanded((current) => !current)
-                  }
-                />
-              </>
-            )}
-          </DashboardCard>
-        </div>
-      ) : null}
+              <TrackerChatComposer
+                sessionId={sessionId}
+                messagesCount={messages.length}
+                input={input}
+                inputRef={inputRef}
+                isStreaming={isStreaming}
+                quotaExceeded={quotaExceeded}
+                truncatedNotice={truncatedNotice}
+                followUpSuggestionsExpanded={followUpSuggestionsExpanded}
+                chatQuota={chatQuota}
+                serverName={serverContext?.serverName}
+                onInputChange={setInput}
+                onSendMessage={sendMessage}
+                onCancelStream={cancelStream}
+                onPickSuggestion={pickSuggestion}
+                onToggleFollowUpSuggestions={() =>
+                  setFollowUpSuggestionsExpanded((current) => !current)
+                }
+              />
+            </>
+          )}
+        </DashboardCard>
+      </div>
     </>
   );
 }
