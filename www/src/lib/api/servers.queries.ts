@@ -100,6 +100,7 @@ export function serverTimeseriesQueryOptions(
       return getServerTimeseries(id, from, to, dailyAvg, weeklyAvg);
     },
     enabled: id.length > 0,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -114,6 +115,7 @@ export function totalTimeseriesQueryOptions(window: MetricTimeWindow) {
       const { from, to } = metricTimeWindowToEpochWindow(window);
       return getTotalTimeseries(from, to);
     },
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -128,5 +130,6 @@ export function perServerTimeseriesQueryOptions(window: MetricTimeWindow) {
       const { from, to } = metricTimeWindowToEpochWindow(window);
       return getPerServerTimeseries(from, to);
     },
+    placeholderData: keepPreviousData,
   });
 }

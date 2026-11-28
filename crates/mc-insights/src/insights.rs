@@ -323,38 +323,67 @@ impl Insights {
         )?;
         let mut lanes = lane_to_timeseries_lanes(&lane, query.window());
 
-        if daily_avg {
-            if let Ok(avg_lane) =
-                fetch_server_lane(self, catalog, id, from, to, PlayersResolution::DailyAverage)
-                    .await
-            {
-                lanes.insert_lane(
-                    mc_api_types::timeseries_keys::PLAYERS_DAILY_AVG,
-                    avg_lane.step_secs,
-                    avg_lane.timestamps.clone(),
-                    avg_lane.values.clone(),
-                );
+        let (daily_lane, weekly_lane) = tokio::join!(
+            async {
+                if daily_avg {
+                    Some(
+                        fetch_server_lane(
+                            self,
+                            catalog,
+                            id,
+                            from,
+                            to,
+                            PlayersResolution::DailyAverage,
+                        )
+                        .await,
+                    )
+                } else {
+                    None
+                }
+            },
+            async {
+                if weekly_avg {
+                    Some(
+                        fetch_server_lane(
+                            self,
+                            catalog,
+                            id,
+                            from,
+                            to,
+                            PlayersResolution::WeeklyAverage,
+                        )
+                        .await,
+                    )
+                } else {
+                    None
+                }
             }
+        );
+
+        match daily_lane {
+            Some(Ok(avg_lane)) => lanes.insert_lane(
+                mc_api_types::timeseries_keys::PLAYERS_DAILY_AVG,
+                avg_lane.step_secs,
+                avg_lane.timestamps,
+                avg_lane.values,
+            ),
+            Some(Err(error)) => {
+                warn!(%id, %error, "failed to fetch daily average players lane");
+            }
+            None => {}
         }
 
-        if weekly_avg {
-            if let Ok(avg_lane) = fetch_server_lane(
-                self,
-                catalog,
-                id,
-                from,
-                to,
-                PlayersResolution::WeeklyAverage,
-            )
-            .await
-            {
-                lanes.insert_lane(
-                    mc_api_types::timeseries_keys::PLAYERS_WEEKLY_AVG,
-                    avg_lane.step_secs,
-                    avg_lane.timestamps.clone(),
-                    avg_lane.values.clone(),
-                );
+        match weekly_lane {
+            Some(Ok(avg_lane)) => lanes.insert_lane(
+                mc_api_types::timeseries_keys::PLAYERS_WEEKLY_AVG,
+                avg_lane.step_secs,
+                avg_lane.timestamps,
+                avg_lane.values,
+            ),
+            Some(Err(error)) => {
+                warn!(%id, %error, "failed to fetch weekly average players lane");
             }
+            None => {}
         }
 
         Ok(ServerTimeseriesResponse {
