@@ -10,7 +10,7 @@ export function PageHeader({ title, actions, className }: PageHeaderProps) {
   return (
     <header
       className={cn(
-        "flex flex-wrap items-start justify-between gap-4",
+        "flex flex-wrap items-center justify-between gap-4",
         className,
       )}
     >
