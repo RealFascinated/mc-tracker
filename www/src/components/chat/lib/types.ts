@@ -33,6 +33,10 @@ export type ChatMessage = {
   role: "user" | "assistant" | "error";
   content: string;
   parts?: ChatPart[];
+  /** Epoch ms when the assistant turn started. */
+  startedAt?: number;
+  /** Total time the assistant turn took, in ms. */
+  durationMs?: number;
   /** User prompt to resend when this is a failed assistant turn. */
   retryPrompt?: string;
 };

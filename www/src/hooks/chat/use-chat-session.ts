@@ -27,6 +27,12 @@ import {
 } from "@/components/chat/lib/part-utils";
 import { useChatServerContext } from "@/hooks/chat/use-chat-server-context";
 
+function elapsedSince(message: ChatMessage): number | undefined {
+  return message.startedAt !== undefined
+    ? Date.now() - message.startedAt
+    : undefined;
+}
+
 function updateStreamingMessage(
   current: ChatMessage[],
   updater: (parts: ChatPart[]) => ChatPart[],
@@ -109,6 +115,7 @@ export function useChatSession() {
           id: crypto.randomUUID(),
           parts,
           content: assistantTextFromParts(parts),
+          durationMs: elapsedSince(streaming),
         },
       ];
     });
@@ -144,7 +151,7 @@ export function useChatSession() {
       setSessionTitle(title ?? null);
       setSuggestions([]);
       setMessages(
-        turns.map((turn) => {
+        turns.map((turn, index) => {
           if (turn.role === "user") {
             return {
               id: crypto.randomUUID(),
@@ -153,11 +160,18 @@ export function useChatSession() {
             };
           }
           const parts = turnsToAssistantParts(turn.content, turn.toolNames);
+          const previous = index > 0 ? turns[index - 1] : undefined;
+          const elapsed =
+            previous?.role === "user"
+              ? Date.parse(turn.createdAt) - Date.parse(previous.createdAt)
+              : Number.NaN;
           return {
             id: crypto.randomUUID(),
             role: turn.role,
             content: turn.content,
             parts: parts.length > 0 ? parts : undefined,
+            durationMs:
+              Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : undefined,
           };
         }),
       );
@@ -198,6 +212,7 @@ export function useChatSession() {
               role: "assistant" as const,
               content: "",
               parts: [],
+              startedAt: Date.now(),
             },
           ]
         : [
@@ -209,6 +224,7 @@ export function useChatSession() {
               role: "assistant" as const,
               content: "",
               parts: [],
+              startedAt: Date.now(),
             },
           ];
 
@@ -317,6 +333,7 @@ export function useChatSession() {
                       id: crypto.randomUUID(),
                       parts,
                       content: assistantTextFromParts(parts),
+                      durationMs: elapsedSince(message),
                     };
                   }),
                 );
@@ -353,6 +370,7 @@ export function useChatSession() {
               id: crypto.randomUUID(),
               parts,
               content: assistantTextFromParts(parts),
+              durationMs: elapsedSince(streaming),
             });
           }
 
