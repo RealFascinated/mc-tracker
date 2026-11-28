@@ -309,21 +309,6 @@
     }
   }
 
-  @keyframes status-pulse {
-    0%,
-    100% {
-      opacity: 1;
-    }
-
-    50% {
-      opacity: 0.45;
-    }
-  }
-
-  .status-pulse-dot {
-    animation: status-pulse 2s ease-in-out infinite;
-  }
-
   .motion-pop-in {
     animation: motion-pop-in var(--motion-duration-fast, 200ms)
       var(--motion-ease, ease-out) both;
@@ -343,8 +328,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .motion-pop-in,
-    .status-pulse-dot {
+    .motion-pop-in {
       animation: none !important;
       opacity: 1;
       transform: none;
@@ -556,30 +540,6 @@
     .dashboard-time-range-picker-apply {
       @apply mt-3;
     }
-  }
-
-  .masthead {
-    @apply grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3 lg:grid-cols-6;
-  }
-
-  .masthead-item {
-    @apply flex min-w-0 flex-col gap-1.5 bg-card px-4 py-3.5;
-  }
-
-  .masthead-label {
-    @apply flex items-center gap-2 text-xs text-muted-foreground;
-  }
-
-  .masthead-live {
-    @apply inline-block size-1.5 rounded-full bg-status-online;
-  }
-
-  .masthead-value {
-    @apply text-xl font-medium tracking-tight tabular-nums text-foreground;
-  }
-
-  .masthead-swatch {
-    @apply inline-block size-2 rounded-full;
   }
 
   .section-label {

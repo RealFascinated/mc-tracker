@@ -6,7 +6,7 @@ import { useCallback, useMemo } from "react";
 
 import { AsnMetricsGrid } from "@/components/dashboard/grids/asn-metrics-grid";
 import { AsnSortToggle } from "@/components/dashboard/server/asn-sort-toggle";
-import { DashboardStatsRow } from "@/components/dashboard/stats/dashboard-stats-row";
+import { DashboardStatCards } from "@/components/dashboard/stats/dashboard-stat-cards";
 import { HeroChartPanel } from "@/components/dashboard/charts/hero-chart-panel";
 import {
   DashboardLoadingSkeleton,
@@ -123,6 +123,13 @@ function AsnsPage() {
   );
 
   const globalSummary = serversData?.summary;
+  const onlineServers = useMemo(
+    () =>
+      (serversData?.servers ?? []).filter(
+        (server) => server.status === "online",
+      ).length,
+    [serversData?.servers],
+  );
   const showPageLoading = serversPending && !globalSummary;
 
   function handleRetrySummary() {
@@ -159,7 +166,10 @@ function AsnsPage() {
               />
             }
           />
-          <DashboardStatsRow summary={globalSummary} />
+          <DashboardStatCards
+            summary={globalSummary}
+            onlineServers={onlineServers}
+          />
 
           <MetricChartsScope
             window={timeWindow}
