@@ -48,9 +48,11 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link to="/servers" search={timeWindowSearch}>
-                <span
+                <img
+                  src={`${import.meta.env.BASE_URL}favicon.svg`}
+                  alt=""
                   aria-hidden
-                  className="size-6 shrink-0 rounded-[7px] bg-primary"
+                  className="size-6 shrink-0"
                 />
                 <span className="truncate text-[15px] font-semibold tracking-tight">
                   {APP_NAME}

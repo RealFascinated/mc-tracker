@@ -1,4 +1,11 @@
-<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect x="3" y="4" width="18" height="16" rx="2" fill="#171717" />
-  <path d="M7 9h10M7 12h7M7 15h5" stroke="#fafafa" stroke-width="1.5" stroke-linecap="round" />
+<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+  <!-- Isometric grass block -->
+  <path d="M12 1 22 6.5 12 12 2 6.5Z" fill="#7cbd3c" />
+  <path d="M12 3.5 17.5 6.5 12 9.5 6.5 6.5Z" fill="#8fd14a" opacity=".5" />
+  <path d="M2 6.5 12 12V23L2 17.5Z" fill="#8b5a2b" />
+  <path d="M12 12 22 6.5V17.5L12 23Z" fill="#6b4421" />
+  <path d="M2 6.5 12 12V15L9 13.35V14.85L6 13.2V11.7L4 10.6V12.1L2 11Z" fill="#5f9c2b" />
+  <path d="M22 6.5 12 12V15L14 13.9V15.4L17 13.75V12.25L19 11.15V12.65L22 11Z" fill="#4a7d22" />
+  <path d="M4 15.5 5.5 16.3V17.8L4 17ZM8 16.5 9.5 17.3V18.8L8 18Z" fill="#6e4520" />
+  <path d="M15 17.6 16.5 16.8V18.3L15 19.1ZM19 13.9 20.5 13.1V14.6L19 15.4Z" fill="#553417" />
 </svg>
