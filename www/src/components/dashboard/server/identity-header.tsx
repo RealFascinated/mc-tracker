@@ -147,7 +147,7 @@ export function ServerIdentityHeader({
         <span className="font-mono text-[26px] leading-none font-semibold tracking-tight tabular-nums">
           {formatPlayers(playersOnline)}
         </span>
-        <ServerTrendChips trend24h={server.trend24h} className="ml-auto" />
+        <ServerTrendChips trend30d={server.trend30d} className="ml-auto" />
       </div>
     </div>
   );
