@@ -238,9 +238,7 @@ function AdminServersPage() {
 
   return (
     <>
-      <PageHeader
-        title="Servers"
-      />
+      <PageHeader title="Servers" />
 
       <div className="flex flex-col gap-6">
         <section className="app-shell-section">

@@ -122,9 +122,7 @@ function AccountPage() {
 
   return (
     <>
-      <PageHeader
-        title="Account"
-      />
+      <PageHeader title="Account" />
 
       <div className="flex max-w-2xl flex-col gap-6">
         <section className="app-shell-section">

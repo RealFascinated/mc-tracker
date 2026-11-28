@@ -197,7 +197,6 @@ pub async fn compact_if_needed(
                 options: LlmRequestOptions {
                     max_tokens: Some(config.final_max_tokens),
                     parse_tool_calls: false,
-                    ..Default::default()
                 },
             },
         )

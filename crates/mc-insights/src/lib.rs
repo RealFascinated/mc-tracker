@@ -7,6 +7,7 @@ mod metric;
 
 pub use catalog::{AsnPeakKey, ServerCatalog, ServerMeta};
 pub use chat::InsightsChat;
+pub use core::current_month_start;
 pub use error::InsightsError;
 pub use insights::Insights;
 pub use metric::{

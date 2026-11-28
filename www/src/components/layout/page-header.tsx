@@ -6,11 +6,7 @@ type PageHeaderProps = {
   className?: string;
 };
 
-export function PageHeader({
-  title,
-  actions,
-  className,
-}: PageHeaderProps) {
+export function PageHeader({ title, actions, className }: PageHeaderProps) {
   return (
     <header
       className={cn(

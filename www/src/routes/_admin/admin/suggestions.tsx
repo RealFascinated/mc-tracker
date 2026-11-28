@@ -169,9 +169,7 @@ function AdminSuggestionsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Suggestions"
-      />
+      <PageHeader title="Suggestions" />
 
       <section className="app-shell-section">
         <div className="app-shell-section-header">
