@@ -150,7 +150,7 @@ function AdminSettingsPage() {
     <form
       id="admin-settings-form"
       onSubmit={handleSubmit}
-      className="space-y-6"
+      className="flex flex-col gap-4"
     >
       <PageHeader
         title="Settings"

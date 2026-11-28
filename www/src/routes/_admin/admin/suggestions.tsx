@@ -168,227 +168,230 @@ function AdminSuggestionsPage() {
   const denied = deniedQuery.data?.suggestions ?? [];
 
   return (
-    <div className="space-y-6">
+    <>
       <PageHeader title="Suggestions" />
 
-      <section className="app-shell-section">
-        <div className="app-shell-section-header">
-          <h2 className="app-shell-section-title">Pending suggestions</h2>
-          <p className="app-shell-section-description">
-            {pending.length === 0
-              ? "No suggestions awaiting review."
-              : `${pending.length} suggestion${pending.length === 1 ? "" : "s"} awaiting review.`}
-          </p>
-        </div>
-        <div className="app-shell-section-body">
-          {pending.length > 0 ? (
-            <SuggestionTable
-              suggestions={pending}
-              renderActions={(suggestion) => (
-                <div className="flex items-center justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="default"
-                    size="sm"
-                    onClick={() => {
-                      setApproveTarget(suggestion);
-                      setApproveForm(suggestionToForm(suggestion));
-                    }}
-                  >
-                    Approve
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDenyTarget(suggestion)}
-                  >
-                    Deny
-                  </Button>
-                </div>
-              )}
-            />
-          ) : (
-            <p className="text-muted-foreground text-sm">
-              No pending suggestions right now.
+      <div className="flex flex-col gap-6">
+        <section className="app-shell-section">
+          <div className="app-shell-section-header">
+            <h2 className="app-shell-section-title">Pending suggestions</h2>
+            <p className="app-shell-section-description">
+              {pending.length === 0
+                ? "No suggestions awaiting review."
+                : `${pending.length} suggestion${pending.length === 1 ? "" : "s"} awaiting review.`}
             </p>
-          )}
-        </div>
-      </section>
+          </div>
+          <div className="app-shell-section-body">
+            {pending.length > 0 ? (
+              <SuggestionTable
+                suggestions={pending}
+                renderActions={(suggestion) => (
+                  <div className="flex items-center justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="default"
+                      size="sm"
+                      onClick={() => {
+                        setApproveTarget(suggestion);
+                        setApproveForm(suggestionToForm(suggestion));
+                      }}
+                    >
+                      Approve
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDenyTarget(suggestion)}
+                    >
+                      Deny
+                    </Button>
+                  </div>
+                )}
+              />
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                No pending suggestions right now.
+              </p>
+            )}
+          </div>
+        </section>
 
-      <section className="app-shell-section">
-        <div className="app-shell-section-header">
-          <h2 className="app-shell-section-title">Denied suggestions</h2>
-          <p className="app-shell-section-description">
-            Denied servers cannot be suggested again until removed from this
-            list.
-          </p>
-        </div>
-        <div className="app-shell-section-body">
-          {denied.length > 0 ? (
-            <SuggestionTable
-              suggestions={denied}
-              renderActions={(suggestion) => (
+        <section className="app-shell-section">
+          <div className="app-shell-section-header">
+            <h2 className="app-shell-section-title">Denied suggestions</h2>
+            <p className="app-shell-section-description">
+              Denied servers cannot be suggested again until removed from this
+              list.
+            </p>
+          </div>
+          <div className="app-shell-section-body">
+            {denied.length > 0 ? (
+              <SuggestionTable
+                suggestions={denied}
+                renderActions={(suggestion) => (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setRemoveTarget(suggestion)}
+                  >
+                    Remove
+                  </Button>
+                )}
+              />
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                No denied suggestions.
+              </p>
+            )}
+          </div>
+        </section>
+
+        <Dialog
+          open={approveTarget != null}
+          onOpenChange={(open) => {
+            if (!open) {
+              setApproveTarget(null);
+              setApproveForm(null);
+            }
+          }}
+        >
+          <DialogContent showCloseButton>
+            <DialogHeader>
+              <DialogTitle>Approve suggestion</DialogTitle>
+              <DialogDescription>
+                Edit the connection details before adding this server to
+                tracking.
+              </DialogDescription>
+            </DialogHeader>
+            <form
+              className="grid gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!approveTarget || !approveForm) {
+                  return;
+                }
+                approveMutation.mutate({
+                  id: approveTarget.id,
+                  body: approveForm,
+                });
+              }}
+            >
+              {approveForm ? (
+                <div className="app-shell-form-grid">
+                  <AdminServerFormFields
+                    idPrefix="approve"
+                    values={approveForm}
+                    onChange={setApproveForm}
+                  />
+                </div>
+              ) : null}
+              <DialogFooter>
                 <Button
                   type="button"
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setRemoveTarget(suggestion)}
+                  variant="outline"
+                  onClick={() => {
+                    setApproveTarget(null);
+                    setApproveForm(null);
+                  }}
                 >
-                  Remove
+                  Cancel
                 </Button>
-              )}
-            />
-          ) : (
-            <p className="text-muted-foreground text-sm">
-              No denied suggestions.
-            </p>
-          )}
-        </div>
-      </section>
+                <Button
+                  type="submit"
+                  variant="default"
+                  disabled={approveMutation.isPending || !approveForm}
+                >
+                  {approveMutation.isPending ? "Approving…" : "Approve and add"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
 
-      <Dialog
-        open={approveTarget != null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setApproveTarget(null);
-            setApproveForm(null);
-          }
-        }}
-      >
-        <DialogContent showCloseButton>
-          <DialogHeader>
-            <DialogTitle>Approve suggestion</DialogTitle>
-            <DialogDescription>
-              Edit the connection details before adding this server to tracking.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            className="grid gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!approveTarget || !approveForm) {
-                return;
-              }
-              approveMutation.mutate({
-                id: approveTarget.id,
-                body: approveForm,
-              });
-            }}
-          >
-            {approveForm ? (
-              <div className="app-shell-form-grid">
-                <AdminServerFormFields
-                  idPrefix="approve"
-                  values={approveForm}
-                  onChange={setApproveForm}
-                />
-              </div>
-            ) : null}
+        <Dialog
+          open={denyTarget != null}
+          onOpenChange={(open) => {
+            if (!open) {
+              setDenyTarget(null);
+            }
+          }}
+        >
+          <DialogContent showCloseButton>
+            <DialogHeader>
+              <DialogTitle>Deny suggestion?</DialogTitle>
+              <DialogDescription>
+                {denyTarget
+                  ? `This denies "${denyTarget.name}" and adds it to the denied list. It cannot be suggested again until removed.`
+                  : null}
+              </DialogDescription>
+            </DialogHeader>
             <DialogFooter>
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  setApproveTarget(null);
-                  setApproveForm(null);
-                }}
+                onClick={() => setDenyTarget(null)}
               >
                 Cancel
               </Button>
               <Button
-                type="submit"
-                variant="default"
-                disabled={approveMutation.isPending || !approveForm}
+                type="button"
+                variant="destructive"
+                disabled={denyMutation.isPending || !denyTarget}
+                onClick={() => {
+                  if (denyTarget) {
+                    denyMutation.mutate(denyTarget.id);
+                  }
+                }}
               >
-                {approveMutation.isPending ? "Approving…" : "Approve and add"}
+                {denyMutation.isPending ? "Denying…" : "Deny"}
               </Button>
             </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+          </DialogContent>
+        </Dialog>
 
-      <Dialog
-        open={denyTarget != null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setDenyTarget(null);
-          }
-        }}
-      >
-        <DialogContent showCloseButton>
-          <DialogHeader>
-            <DialogTitle>Deny suggestion?</DialogTitle>
-            <DialogDescription>
-              {denyTarget
-                ? `This denies "${denyTarget.name}" and adds it to the denied list. It cannot be suggested again until removed.`
-                : null}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setDenyTarget(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={denyMutation.isPending || !denyTarget}
-              onClick={() => {
-                if (denyTarget) {
-                  denyMutation.mutate(denyTarget.id);
-                }
-              }}
-            >
-              {denyMutation.isPending ? "Denying…" : "Deny"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={removeTarget != null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setRemoveTarget(null);
-          }
-        }}
-      >
-        <DialogContent showCloseButton>
-          <DialogHeader>
-            <DialogTitle>Remove from denied list?</DialogTitle>
-            <DialogDescription>
-              {removeTarget
-                ? `This removes "${removeTarget.name}" from the denied list so it can be suggested again.`
-                : null}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setRemoveTarget(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={removeMutation.isPending || !removeTarget}
-              onClick={() => {
-                if (removeTarget) {
-                  removeMutation.mutate(removeTarget.id);
-                }
-              }}
-            >
-              {removeMutation.isPending ? "Removing…" : "Remove"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+        <Dialog
+          open={removeTarget != null}
+          onOpenChange={(open) => {
+            if (!open) {
+              setRemoveTarget(null);
+            }
+          }}
+        >
+          <DialogContent showCloseButton>
+            <DialogHeader>
+              <DialogTitle>Remove from denied list?</DialogTitle>
+              <DialogDescription>
+                {removeTarget
+                  ? `This removes "${removeTarget.name}" from the denied list so it can be suggested again.`
+                  : null}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setRemoveTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={removeMutation.isPending || !removeTarget}
+                onClick={() => {
+                  if (removeTarget) {
+                    removeMutation.mutate(removeTarget.id);
+                  }
+                }}
+              >
+                {removeMutation.isPending ? "Removing…" : "Remove"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </>
   );
 }
