@@ -11,6 +11,7 @@ import { DashboardSearchInput } from "@/components/dashboard/controls/search-inp
 import { DashboardTimeControls } from "@/components/dashboard/controls/time-controls";
 import { ServerFilterMenu } from "@/components/dashboard/server/server-filter-menu";
 import { ServerStatusFilterToggle } from "@/components/dashboard/server/status-filter-toggle";
+import { InfiniteScrollFooter } from "@/components/dashboard/infinite-scroll-footer";
 import { QueryErrorState } from "@/components/query-error-state";
 import { MetricChartsScope } from "@/components/metrics/metric-charts-scope";
 import { Button } from "@/components/ui/button";
@@ -211,24 +212,13 @@ function ServersPage() {
     </div>
   );
 
-  const loadMoreFooter =
-    filteredServers.length > 0 ? (
-      <div className="flex flex-wrap items-center justify-center gap-3.5 pt-1 text-[12.5px] text-muted-foreground">
-        <span>
-          Showing {visibleServers.length} of {filteredServers.length}
-        </span>
-        {visibleServers.length < filteredServers.length ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-          >
-            Load more
-          </Button>
-        ) : null}
-      </div>
-    ) : null;
+  const loadMoreFooter = (
+    <InfiniteScrollFooter
+      shown={visibleServers.length}
+      total={filteredServers.length}
+      onLoadMore={() => setVisibleCount((count) => count + PAGE_SIZE)}
+    />
+  );
 
   return (
     <>

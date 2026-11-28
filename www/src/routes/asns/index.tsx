@@ -11,8 +11,8 @@ import {
   DashboardLoadingSkeleton,
   GridSkeleton,
 } from "@/components/dashboard/dashboard-loading-skeleton";
+import { InfiniteScrollFooter } from "@/components/dashboard/infinite-scroll-footer";
 import { QueryErrorState } from "@/components/query-error-state";
-import { Button } from "@/components/ui/button";
 import { MetricChartsScope } from "@/components/metrics/metric-charts-scope";
 import { useMetricTimeWindowControls } from "@/hooks/metrics/use-metric-time-window-controls";
 import { useDashboardRefresh } from "@/hooks/use-dashboard-refresh";
@@ -148,24 +148,13 @@ function AsnsPage() {
     void refetchAsns();
   }
 
-  const loadMoreFooter =
-    sortedAsns.length > 0 ? (
-      <div className="flex flex-wrap items-center justify-center gap-3.5 pt-1 text-[12.5px] text-muted-foreground">
-        <span>
-          Showing {visibleAsns.length} of {sortedAsns.length}
-        </span>
-        {visibleAsns.length < sortedAsns.length ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-          >
-            Load more
-          </Button>
-        ) : null}
-      </div>
-    ) : null;
+  const loadMoreFooter = (
+    <InfiniteScrollFooter
+      shown={visibleAsns.length}
+      total={sortedAsns.length}
+      onLoadMore={() => setVisibleCount((count) => count + PAGE_SIZE)}
+    />
+  );
 
   return (
     <>
