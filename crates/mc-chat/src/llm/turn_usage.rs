@@ -113,7 +113,7 @@ fn scale_to_total(parts: [u32; 5], total: u32) -> Option<[u32; 5]> {
         remainders[i] = (scaled % sum, i);
         assigned += out[i];
     }
-    remainders.sort_by(|a, b| b.0.cmp(&a.0));
+    remainders.sort_by_key(|b| std::cmp::Reverse(b.0));
     for &(_, i) in remainders.iter().take((total - assigned) as usize) {
         out[i] += 1;
     }
@@ -169,13 +169,15 @@ mod tests {
 
     #[test]
     fn breakdown_sums_to_prompt_tokens() {
-        let mut acc = TurnUsageAccumulator::default();
-        acc.last_prompt_estimate = PromptEstimate {
-            system: 333,
-            tools: 777,
-            summary: 0,
-            messages: 101,
-            tool_results: 59,
+        let mut acc = TurnUsageAccumulator {
+            last_prompt_estimate: PromptEstimate {
+                system: 333,
+                tools: 777,
+                summary: 0,
+                messages: 101,
+                tool_results: 59,
+            },
+            ..Default::default()
         };
         acc.merge_round(&CompletionUsage {
             prompt_tokens: 1_234,

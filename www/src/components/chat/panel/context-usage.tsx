@@ -158,7 +158,6 @@ function ContextUsageTooltip({ usage }: { usage: ChatTokenUsage }) {
           max={max}
         />
       </ul>
-
     </div>
   );
 }

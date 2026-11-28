@@ -19,11 +19,7 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function ServerHostCopy({
-  host,
-  port,
-  className,
-}: ServerHostCopyProps) {
+export function ServerHostCopy({ host, port, className }: ServerHostCopyProps) {
   const address = formatServerHost(host, port);
 
   const handleCopy = useCallback(
