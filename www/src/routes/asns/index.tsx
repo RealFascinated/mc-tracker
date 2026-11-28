@@ -178,9 +178,6 @@ function AsnsPage() {
               <h1 className="text-[22px] leading-tight font-semibold tracking-tight">
                 Networks
               </h1>
-              <p className="mt-1 text-muted-foreground">
-                Live player counts grouped by hosting network.
-              </p>
             </div>
             <NavbarDock className="flex-wrap">
               <DashboardTimeControls

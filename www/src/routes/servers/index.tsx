@@ -242,9 +242,6 @@ function ServersPage() {
               <h1 className="text-[22px] leading-tight font-semibold tracking-tight">
                 Servers
               </h1>
-              <p className="mt-1 text-muted-foreground">
-                Live player counts across every tracked Minecraft server.
-              </p>
             </div>
             <NavbarDock className="flex-wrap">
               <DashboardTimeControls
