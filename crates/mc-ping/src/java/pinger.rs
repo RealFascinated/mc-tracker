@@ -48,7 +48,10 @@ async fn ping_java_inner(hostname: &str, ip: &str, port: u16) -> Result<Ping, Pi
 
     let json = exchange_status_on_stream(&mut stream)
         .await
-        .map_err(|e| map_io_error(hostname, port, std::io::Error::other(e.to_string())))?;
+        .map_err(|e| match e {
+            PingError::ConnectionClosed => PingError::NoResponse(hostname.to_string()),
+            e => map_io_error(hostname, port, std::io::Error::other(e.to_string())),
+        })?;
 
     let token = parse_status_json(&json).map_err(|e| {
         PingError::Protocol(format!("invalid status json from {hostname}:{port}: {e}"))
@@ -108,6 +111,23 @@ mod tests {
         assert_eq!(ping.players.max, Some(100));
         assert_eq!(ping.motd.as_ref().unwrap().raw, "A Minecraft Server");
         assert_eq!(ping.version.as_ref().unwrap().name, "1.21.4");
+    }
+
+    #[tokio::test]
+    async fn closed_before_response_is_no_response() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 256];
+            let _ = stream.read(&mut buf).await;
+            drop(stream);
+        });
+
+        let err = ping_java("127.0.0.1", "127.0.0.1", addr.port(), 5_000)
+            .await
+            .unwrap_err();
+        assert!(matches!(err, PingError::NoResponse(_)));
     }
 
     #[tokio::test]

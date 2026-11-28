@@ -14,6 +14,9 @@ pub enum PingError {
     #[error("dns error for '{hostname}': {message}")]
     Dns { hostname: String, message: String },
 
+    #[error("server closed the connection without responding")]
+    ConnectionClosed,
+
     #[error("protocol error: {0}")]
     Protocol(String),
 

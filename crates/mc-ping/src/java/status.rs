@@ -50,7 +50,15 @@ pub fn read_status_response(stream: &mut impl Read) -> Result<String, PingError>
 pub async fn read_status_response_async(
     stream: &mut (impl AsyncRead + Unpin),
 ) -> Result<String, PingError> {
-    let _packet_length = read_varint_async(stream).await?;
+    // A server (or proxy/shield) that closes the stream before sending any
+    // bytes never answered the ping; that is "no response", not a protocol fault.
+    let first = stream.read_u8().await.map_err(|e| match e.kind() {
+        std::io::ErrorKind::UnexpectedEof | std::io::ErrorKind::ConnectionReset => {
+            PingError::ConnectionClosed
+        }
+        _ => varint_read_error(e),
+    })?;
+    let _packet_length = continue_varint_async(first, stream).await?;
     let packet_id = read_varint_async(stream).await?;
     validate_status_packet(packet_id)?;
 
@@ -109,18 +117,30 @@ async fn read_json_body_async(
 }
 
 async fn read_varint_async(stream: &mut (impl AsyncRead + Unpin)) -> Result<u32, PingError> {
+    let first = stream.read_u8().await.map_err(varint_read_error)?;
+    continue_varint_async(first, stream).await
+}
+
+async fn continue_varint_async(
+    first: u8,
+    stream: &mut (impl AsyncRead + Unpin),
+) -> Result<u32, PingError> {
+    let mut b = first;
     let mut value = 0u32;
     for i in 0..MAX_VARINT_BYTES {
-        let b = stream
-            .read_u8()
-            .await
-            .map_err(|e| PingError::Protocol(format!("failed reading VarInt byte: {e}")))?;
+        if i > 0 {
+            b = stream.read_u8().await.map_err(varint_read_error)?;
+        }
         value |= ((b & 0x7F) as u32) << (i * 7);
         if (b & 0x80) == 0 {
             return Ok(value);
         }
     }
     Err(PingError::Protocol("VarInt was too big".into()))
+}
+
+fn varint_read_error(e: std::io::Error) -> PingError {
+    PingError::Protocol(format!("failed reading VarInt byte: {e}"))
 }
 
 /// Build a status response packet for mock servers.
