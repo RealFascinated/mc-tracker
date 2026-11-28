@@ -21,6 +21,8 @@ pub struct AsnSearchResponse {
 pub struct AsnsListResponse {
     pub summary: AsnsSummaryResponse,
     pub asns: Vec<AsnListItemResponse>,
+    /// Networks matching the search, before paging.
+    pub total: u32,
 }
 
 #[derive(Debug, Clone, Serialize)]

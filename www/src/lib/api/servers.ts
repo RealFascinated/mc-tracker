@@ -27,7 +27,6 @@ export type ServerListItem = {
   status: ServerStatus;
   favicon: string | null;
   peaks: EntityPeakStats;
-  trend24h?: number | null;
   trend7d?: number | null;
   trend30d?: number | null;
 };

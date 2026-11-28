@@ -1,14 +1,14 @@
 use std::time::Duration;
 
 use mc_api_types::{
-    AdminServerResponse, EntityPeakStats, PeakPlayersRecord, ServerListItemResponse,
-    ServersListSortField, SortOrder,
+    AdminServerResponse, AsnsListSortField, EntityPeakStats, PeakPlayersRecord,
+    ServerListItemResponse, ServersListSortField, SortOrder,
 };
 use mc_db::model::Server;
 use mc_dns::DnsCache;
 use mc_settings::SettingsStore;
 
-use super::search::{players_sort_key, AsnAggregateKey};
+use super::search::{players_sort_key, AsnAggregate, AsnAggregateKey};
 use super::tracked::TrackedServer;
 
 pub(crate) fn dns_cache_for(store: &SettingsStore) -> Option<DnsCache> {
@@ -34,10 +34,10 @@ pub(crate) fn peak_players_record(
 pub(crate) fn server_list_item(
     server: &TrackedServer,
     peak_24h: Option<f64>,
-    trends: Option<(Option<f64>, Option<f64>, Option<f64>)>,
+    trends: Option<(Option<f64>, Option<f64>)>,
 ) -> ServerListItemResponse {
     let id = server.config.id.to_string();
-    let (trend_24h, trend_7d, trend_30d) = trends.unwrap_or((None, None, None));
+    let (trend_7d, trend_30d) = trends.unwrap_or((None, None));
     ServerListItemResponse {
         id,
         name: server.config.name.clone(),
@@ -53,7 +53,6 @@ pub(crate) fn server_list_item(
             peak_24h,
             peak_players_record(server.peak_players, server.peak_players_timestamp),
         ),
-        trend_24h,
         trend_7d,
         trend_30d,
     }
@@ -89,6 +88,34 @@ pub(crate) fn sort_server_list_items(
             });
         }
     }
+}
+
+pub(crate) fn sort_asn_aggregates(
+    aggregates: &mut [AsnAggregate],
+    sort: AsnsListSortField,
+    order: SortOrder,
+) {
+    aggregates.sort_by(|left, right| {
+        let cmp = match sort {
+            AsnsListSortField::Players => left.players_online.cmp(&right.players_online),
+            AsnsListSortField::Servers => left.server_count.cmp(&right.server_count),
+            AsnsListSortField::Name => left
+                .key
+                .asn_org
+                .to_lowercase()
+                .cmp(&right.key.asn_org.to_lowercase())
+                .then_with(|| {
+                    left.key
+                        .asn
+                        .to_lowercase()
+                        .cmp(&right.key.asn.to_lowercase())
+                }),
+        };
+        match order {
+            SortOrder::Asc => cmp,
+            SortOrder::Desc => cmp.reverse(),
+        }
+    });
 }
 
 pub(crate) fn entity_peak_stats_with_all_time(

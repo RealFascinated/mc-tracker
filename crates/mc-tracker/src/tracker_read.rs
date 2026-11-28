@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use mc_chat::TrackerRead;
 use uuid::Uuid;
 
-use crate::manager::ServerManager;
+use crate::manager::{AsnsListParams, ServerManager, ServersListParams};
 
 #[async_trait]
 impl TrackerRead for ServerManager {
@@ -11,11 +11,10 @@ impl TrackerRead for ServerManager {
     }
 
     async fn list_servers(&self, search: Option<&str>) -> mc_api_types::ServersListResponse {
-        self.servers_list_response(
+        self.servers_list_response(ServersListParams {
             search,
-            mc_api_types::ServersListSortField::Players,
-            mc_api_types::SortOrder::Desc,
-        )
+            ..ServersListParams::default()
+        })
         .await
     }
 
@@ -40,7 +39,11 @@ impl TrackerRead for ServerManager {
     }
 
     async fn list_asns(&self, search: Option<&str>) -> mc_api_types::AsnsListResponse {
-        self.asns_list_response(search).await
+        self.asns_list_response(AsnsListParams {
+            search,
+            ..AsnsListParams::default()
+        })
+        .await
     }
 
     async fn search_asns(&self, query: &str, limit: u32) -> mc_api_types::AsnSearchResponse {

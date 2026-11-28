@@ -193,7 +193,6 @@ fn server_list_item_serializes_status() {
             players_24h: None,
             all_time: None,
         },
-        trend_24h: None,
         trend_7d: None,
         trend_30d: None,
     })

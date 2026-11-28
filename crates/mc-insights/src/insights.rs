@@ -47,7 +47,7 @@ const KEY_TRENDS_BY_SERVER: &str = "trends_by_server_id";
 
 /// One server's 24h/7d/30d average trend percentages; each is `None` when the
 /// sample is missing or implausible.
-type ServerTrends = (Option<f64>, Option<f64>, Option<f64>);
+type ServerTrends = (Option<f64>, Option<f64>);
 
 /// Small in-process TTL cache for the expensive dashboard peak/trend queries.
 ///
@@ -257,11 +257,10 @@ impl Insights {
         })
     }
 
-    /// Returns per-server trend percentages for 24h, 7d, and 30d windows.
+    /// Returns per-server trend percentages for 7d and 30d windows.
     ///
     /// All trends use daily averages (`avg_over_time(24h)`) as the base unit for
     /// stability, then compare to the equivalent period in the past:
-    /// - 24h trend: today's daily avg vs yesterday's daily avg
     /// - 7d trend:  this week's avg vs last week's avg
     /// - 30d trend: this month's avg vs last month's avg
     ///
@@ -270,14 +269,10 @@ impl Insights {
     pub async fn trends_by_server_id(&self) -> Arc<HashMap<String, ServerTrends>> {
         self.cached(KEY_TRENDS_BY_SERVER, TREND_CACHE_TTL, async {
             let env = self.environment();
-            let q_24h = avg_trend_by_server(env, "24h", "24h");
             let q_7d = avg_trend_by_server(env, "7d", "7d");
             let q_30d = avg_trend_by_server(env, "30d", "30d");
-            let (trends_24h, trends_7d, trends_30d) = tokio::join!(
-                self.labeled_instant(&q_24h),
-                self.labeled_instant(&q_7d),
-                self.labeled_instant(&q_30d),
-            );
+            let (trends_7d, trends_30d) =
+                tokio::join!(self.labeled_instant(&q_7d), self.labeled_instant(&q_30d),);
 
             let sanitize = |v: f64| {
                 if v.is_finite() && v.abs() <= 500.0 {
@@ -289,23 +284,17 @@ impl Insights {
 
             let mut all: HashMap<String, ServerTrends> = HashMap::new();
 
-            for entry in trends_24h {
+            for entry in trends_7d {
                 let Some(id) = label_value(&entry.labels, labels::ID) else {
                     continue;
                 };
                 all.entry(id).or_default().0 = sanitize(entry.value);
             }
-            for entry in trends_7d {
-                let Some(id) = label_value(&entry.labels, labels::ID) else {
-                    continue;
-                };
-                all.entry(id).or_default().1 = sanitize(entry.value);
-            }
             for entry in trends_30d {
                 let Some(id) = label_value(&entry.labels, labels::ID) else {
                     continue;
                 };
-                all.entry(id).or_default().2 = sanitize(entry.value);
+                all.entry(id).or_default().1 = sanitize(entry.value);
             }
 
             all

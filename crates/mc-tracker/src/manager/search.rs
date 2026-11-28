@@ -1,3 +1,5 @@
+use mc_api_types::{ServerStatus, ServersListPlatform, ServersListStatus};
+use mc_db::model::Platform;
 use mc_search::{matches, score_str, SearchField};
 
 use super::tracked::TrackedServer;
@@ -49,6 +51,25 @@ pub(crate) fn asn_key(server: &TrackedServer) -> AsnAggregateKey {
     AsnAggregateKey {
         asn: server.asn.asn.clone(),
         asn_org: server.asn.asn_org.clone(),
+    }
+}
+
+pub(crate) fn matches_platform(
+    server: &TrackedServer,
+    platform: Option<ServersListPlatform>,
+) -> bool {
+    match platform {
+        None => true,
+        Some(ServersListPlatform::Pc) => server.config.platform == Platform::Pc,
+        Some(ServersListPlatform::Pe) => server.config.platform == Platform::Pe,
+    }
+}
+
+pub(crate) fn matches_status(server: &TrackedServer, status: Option<ServersListStatus>) -> bool {
+    match status {
+        None => true,
+        Some(ServersListStatus::Online) => server.status() == ServerStatus::Online,
+        Some(ServersListStatus::Offline) => server.status() == ServerStatus::Offline,
     }
 }
 

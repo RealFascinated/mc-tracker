@@ -13,7 +13,7 @@ use mc_api_types::{
     ServersListQuery, ServersListResponse, ServersSearchQuery, ServersSearchResponse,
     SettingsListResponse, TimeseriesQuery,
 };
-use mc_common::constants::limits::MAX_COMPARE_SERVERS;
+use mc_common::constants::limits::{DEFAULT_PAGE_LIMIT, MAX_COMPARE_SERVERS, MAX_PAGE_LIMIT};
 use mc_db::db::repos::monitored_server_events;
 use mc_db::model::MonitoredServerEvent;
 use mc_db::DbPool;
@@ -27,7 +27,7 @@ use crate::admin;
 use crate::auth::{require_admin, require_manage_servers, AuthContext};
 use crate::chat::ChatRateLimiter;
 use crate::discord_webhook::DiscordWebhook;
-use crate::manager::ServerManager;
+use crate::manager::{AsnsListParams, ServerManager, ServersListParams};
 use crate::settings_api::to_settings_list;
 
 #[derive(Clone)]
@@ -188,6 +188,10 @@ fn trim_search(value: Option<&str>) -> Option<&str> {
     value.map(str::trim).filter(|query| !query.is_empty())
 }
 
+fn page_limit(limit: Option<u32>) -> usize {
+    limit.unwrap_or(DEFAULT_PAGE_LIMIT).clamp(1, MAX_PAGE_LIMIT) as usize
+}
+
 async fn list_servers(
     State(state): State<AppState>,
     Query(query): Query<ServersListQuery>,
@@ -195,11 +199,15 @@ async fn list_servers(
     Json(
         state
             .manager
-            .servers_list_response(
-                trim_search(query.search.as_deref()),
-                query.sort,
-                query.order,
-            )
+            .servers_list_response(ServersListParams {
+                search: trim_search(query.search.as_deref()),
+                sort: query.sort,
+                order: query.order,
+                platform: query.platform,
+                status: query.status,
+                limit: page_limit(query.limit),
+                offset: query.offset as usize,
+            })
             .await,
     )
 }
@@ -237,7 +245,13 @@ async fn list_asns(
     Json(
         state
             .manager
-            .asns_list_response(trim_search(query.search.as_deref()))
+            .asns_list_response(AsnsListParams {
+                search: trim_search(query.search.as_deref()),
+                sort: query.sort,
+                order: query.order,
+                limit: page_limit(query.limit),
+                offset: query.offset as usize,
+            })
             .await,
     )
 }

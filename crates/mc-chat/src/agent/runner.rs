@@ -643,7 +643,7 @@ mod tests {
             summary: None,
             summary_store: None,
             context_server: None,
-                        last_turn_prompt_tokens: None,
+            last_turn_prompt_tokens: None,
         };
         run_unified_agent(
             llm,
@@ -697,7 +697,7 @@ mod tests {
             summary: None,
             summary_store: None,
             context_server: None,
-                        last_turn_prompt_tokens: None,
+            last_turn_prompt_tokens: None,
         };
         run_unified_agent(
             llm,
@@ -738,7 +738,7 @@ mod tests {
             summary: None,
             summary_store: None,
             context_server: None,
-                        last_turn_prompt_tokens: None,
+            last_turn_prompt_tokens: None,
         };
         let result = run_unified_agent(
             llm,

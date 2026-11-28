@@ -450,7 +450,6 @@ mod tests {
                     timestamp: 1,
                 }),
             },
-            trend_24h: None,
             trend_7d: None,
             trend_30d: None,
         }
@@ -512,6 +511,9 @@ mod tests {
                     },
                 },
                 servers: vec![server],
+                total: 1,
+                total_any_status: 1,
+                online_servers: 1,
             },
             false,
         );

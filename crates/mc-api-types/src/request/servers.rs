@@ -37,6 +37,21 @@ pub enum SortOrder {
     Asc,
 }
 
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+pub enum ServersListPlatform {
+    #[serde(rename = "PC")]
+    Pc,
+    #[serde(rename = "PE")]
+    Pe,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ServersListStatus {
+    Online,
+    Offline,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServersListQuery {
@@ -44,6 +59,14 @@ pub struct ServersListQuery {
     pub search: Option<String>,
     pub sort: ServersListSortField,
     pub order: SortOrder,
+    #[serde(default)]
+    pub platform: Option<ServersListPlatform>,
+    #[serde(default)]
+    pub status: Option<ServersListStatus>,
+    #[serde(default)]
+    pub limit: Option<u32>,
+    #[serde(default)]
+    pub offset: u32,
 }
 
 fn default_servers_search_limit() -> u32 {

@@ -38,6 +38,12 @@ pub struct EntityPeakStats {
 pub struct ServersListResponse {
     pub summary: ServersSummaryResponse,
     pub servers: Vec<ServerListItemResponse>,
+    /// Servers matching search, platform and status, before paging.
+    pub total: u32,
+    /// Servers matching search and platform only, ignoring the status filter.
+    pub total_any_status: u32,
+    /// Online tracked servers across the whole fleet, ignoring all filters.
+    pub online_servers: u32,
 }
 
 /// Whether a tracked server answered its last ping.
@@ -73,7 +79,6 @@ pub struct ServerListItemResponse {
     pub status: ServerStatus,
     pub favicon: Option<String>,
     pub peaks: EntityPeakStats,
-    pub trend_24h: Option<f64>,
     pub trend_7d: Option<f64>,
     pub trend_30d: Option<f64>,
 }

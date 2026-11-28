@@ -1,21 +1,24 @@
 mod catalog;
 mod mappers;
+mod params;
 mod ping;
 mod push;
 mod search;
 mod tracked;
 
 pub use mappers::admin_server_response;
+pub use params::{AsnsListParams, ServersListParams};
 pub use push::{spawn_push_loop, PushLoopHandle};
 pub use tracked::{ServerSummary, TrackedServer};
 
 use self::mappers::{
     asn_peak_all_time, dns_cache_for, entity_peak_stats_with_all_time, server_list_item,
-    sort_server_list_items,
+    sort_asn_aggregates, sort_server_list_items,
 };
 use self::search::{
-    asn_key, matches_asn_key, matches_asn_org, matches_asn_search, matches_server_search,
-    players_sort_key, server_search_relevance, AsnAggregate, AsnAggregateKey,
+    asn_key, matches_asn_key, matches_asn_org, matches_asn_search, matches_platform,
+    matches_server_search, matches_status, players_sort_key, server_search_relevance, AsnAggregate,
+    AsnAggregateKey,
 };
 use self::tracked::accumulate_summary;
 
@@ -26,8 +29,8 @@ use std::sync::Arc;
 use mc_api_types::{
     AdminServerResponse, AdminServersListResponse, AsnDetailResponse, AsnListItemResponse,
     AsnSearchResponse, AsnsListResponse, AsnsSummaryResponse, IpLookupResponse, PlayersPeakSummary,
-    ServerListItemResponse, ServerSearchItemResponse, ServersListResponse, ServersListSortField,
-    ServersSearchResponse, ServersSummaryResponse, SortOrder,
+    ServerListItemResponse, ServerSearchItemResponse, ServerStatus, ServersListResponse,
+    ServersSearchResponse, ServersSummaryResponse,
 };
 use mc_common::constants::limits::DEFAULT_LIST_LIMIT;
 use mc_db::model::Server;
@@ -186,17 +189,26 @@ impl ServerManager {
 
     pub async fn servers_list_response(
         &self,
-        search: Option<&str>,
-        sort: ServersListSortField,
-        order: SortOrder,
+        params: ServersListParams<'_>,
     ) -> ServersListResponse {
         let summary = self.servers_summary_response().await;
         let servers_guard = self.servers.read().await;
-        let tracked: Vec<&TrackedServer> = servers_guard
+        let online_servers = servers_guard
+            .iter()
+            .filter(|server| server.is_tracking() && server.status() == ServerStatus::Online)
+            .count() as u32;
+        let matching: Vec<&TrackedServer> = servers_guard
             .iter()
             .filter(|server| server.is_tracking())
-            .filter(|server| matches_server_search(server, search))
+            .filter(|server| matches_server_search(server, params.search))
+            .filter(|server| matches_platform(server, params.platform))
             .collect();
+        let total_any_status = matching.len() as u32;
+        let tracked: Vec<&TrackedServer> = matching
+            .into_iter()
+            .filter(|server| matches_status(server, params.status))
+            .collect();
+        let total = tracked.len() as u32;
 
         let (peaks_24h, trends) = tokio::join!(
             self.insights.peaks_24h_by_server_id(),
@@ -210,9 +222,20 @@ impl ServerManager {
             servers.push(server_list_item(server, peaks_24h.get(&id).copied(), t));
         }
 
-        sort_server_list_items(&mut servers, sort, order);
+        sort_server_list_items(&mut servers, params.sort, params.order);
+        let servers = servers
+            .into_iter()
+            .skip(params.offset)
+            .take(params.limit)
+            .collect();
 
-        ServersListResponse { summary, servers }
+        ServersListResponse {
+            summary,
+            servers,
+            total,
+            total_any_status,
+            online_servers,
+        }
     }
 
     async fn servers_by_asn_org(&self, query: &str, limit: u32) -> (ServersListResponse, bool) {
@@ -225,6 +248,11 @@ impl ServerManager {
             .collect();
 
         let summary = accumulate_summary(tracked.iter().copied());
+        let total = tracked.len() as u32;
+        let online_servers = tracked
+            .iter()
+            .filter(|server| server.status() == ServerStatus::Online)
+            .count() as u32;
 
         tracked.sort_by(|left, right| {
             let left_players = players_sort_key(left.players_online);
@@ -263,6 +291,9 @@ impl ServerManager {
                     },
                 },
                 servers,
+                total,
+                total_any_status: total,
+                online_servers,
             },
             truncated,
         )
@@ -270,11 +301,14 @@ impl ServerManager {
 
     pub async fn search_asns_response(&self, query: &str, limit: u32) -> AsnSearchResponse {
         let limit = limit.clamp(1, DEFAULT_LIST_LIMIT);
-        let mut matching_networks = self.asns_list_response(Some(query)).await;
-        let networks_truncated = matching_networks.asns.len() > limit as usize;
-        if networks_truncated {
-            matching_networks.asns.truncate(limit as usize);
-        }
+        let matching_networks = self
+            .asns_list_response(AsnsListParams {
+                search: Some(query),
+                limit: limit as usize,
+                ..AsnsListParams::default()
+            })
+            .await;
+        let networks_truncated = matching_networks.total > limit;
         let (servers_with_asn_org, org_servers_truncated) =
             self.servers_by_asn_org(query, limit).await;
         AsnSearchResponse {
@@ -384,14 +418,14 @@ impl ServerManager {
         ServersSearchResponse { servers }
     }
 
-    pub async fn asns_list_response(&self, search: Option<&str>) -> AsnsListResponse {
+    pub async fn asns_list_response(&self, params: AsnsListParams<'_>) -> AsnsListResponse {
         let summary = self.summary().await;
         let servers_guard = self.servers.read().await;
 
         let mut aggregates: BTreeMap<AsnAggregateKey, AsnAggregate> = BTreeMap::new();
         for server in servers_guard.iter().filter(|server| server.is_tracking()) {
             let key = asn_key(server);
-            if !matches_asn_search(&key, search) {
+            if !matches_asn_search(&key, params.search) {
                 continue;
             }
 
@@ -415,9 +449,15 @@ impl ServerManager {
             self.insights.peaks_24h_by_asn_key(),
         );
 
-        let mut asns = Vec::with_capacity(aggregates.len());
-        for aggregate in aggregates.into_values() {
-            asns.push(AsnListItemResponse {
+        let mut aggregates: Vec<AsnAggregate> = aggregates.into_values().collect();
+        let total = aggregates.len() as u32;
+        sort_asn_aggregates(&mut aggregates, params.sort, params.order);
+
+        let asns: Vec<AsnListItemResponse> = aggregates
+            .into_iter()
+            .skip(params.offset)
+            .take(params.limit)
+            .map(|aggregate| AsnListItemResponse {
                 asn: aggregate.key.asn.clone(),
                 asn_org: aggregate.key.asn_org.clone(),
                 players_online: aggregate.players_online.min(u32::MAX as u64) as u32,
@@ -426,17 +466,15 @@ impl ServerManager {
                     peaks_24h.get(&aggregate.key).copied(),
                     asn_peak_all_time(&servers_guard, &aggregate.key),
                 ),
-            });
-        }
-
-        asns.sort_by_key(|asn| std::cmp::Reverse(asn.players_online));
+            })
+            .collect();
 
         AsnsListResponse {
             summary: AsnsSummaryResponse {
                 total_players: summary.total_players,
                 players_pc: summary.players_pc,
                 players_pe: summary.players_pe,
-                tracked_asns: asns.len() as u32,
+                tracked_asns: total,
                 tracked_servers: summary.tracked_servers,
                 peaks: PlayersPeakSummary {
                     players_24h: peak_players24h,
@@ -445,6 +483,7 @@ impl ServerManager {
                 },
             },
             asns,
+            total,
         }
     }
 
@@ -561,6 +600,7 @@ impl ServerManager {
 mod tests {
     use super::*;
     use chrono::Utc;
+    use mc_api_types::{ServersListSortField, SortOrder};
     use mc_common::now_ms;
     use mc_db::model::Platform;
     use mc_db::model::Server;
@@ -682,7 +722,7 @@ mod tests {
 
         assert_eq!(manager.summary().await.tracked_servers, 1);
         let response = manager
-            .servers_list_response(None, ServersListSortField::Players, SortOrder::Desc)
+            .servers_list_response(ServersListParams::default())
             .await;
         assert_eq!(response.servers.len(), 1);
         let admin = manager.admin_servers_list().await;
@@ -872,7 +912,7 @@ mod tests {
         }
 
         let response = manager
-            .servers_list_response(None, ServersListSortField::Players, SortOrder::Desc)
+            .servers_list_response(ServersListParams::default())
             .await;
         let ids: Vec<_> = response
             .servers
@@ -916,7 +956,11 @@ mod tests {
         );
 
         let response = manager
-            .servers_list_response(None, ServersListSortField::Name, SortOrder::Asc)
+            .servers_list_response(ServersListParams {
+                sort: ServersListSortField::Name,
+                order: SortOrder::Asc,
+                ..ServersListParams::default()
+            })
             .await;
         let ids: Vec<_> = response
             .servers
