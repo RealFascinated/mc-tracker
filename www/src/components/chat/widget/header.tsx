@@ -18,6 +18,7 @@ type TrackerChatHeaderProps = {
   isAuthenticated: boolean;
   tokenUsage: ChatTokenUsage | null;
   sessionId: string;
+  sessionTitle: string | null;
   canStartNewChat: boolean;
   displayPrefs: ChatDisplayPrefs;
   onShowToolCallsChange: (show: boolean) => void;
@@ -32,6 +33,7 @@ export function TrackerChatHeader({
   isAuthenticated,
   tokenUsage,
   sessionId,
+  sessionTitle,
   canStartNewChat,
   displayPrefs,
   onShowToolCallsChange,
@@ -47,8 +49,8 @@ export function TrackerChatHeader({
         <h2 className="truncate text-sm font-bold text-foreground">
           Tracker Assistant
         </h2>
-        <p className="text-muted-foreground text-xs">
-          Player counts, trends, and peaks
+        <p className="text-muted-foreground truncate text-xs">
+          {sessionTitle ?? "Player counts, trends, and peaks"}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-1">

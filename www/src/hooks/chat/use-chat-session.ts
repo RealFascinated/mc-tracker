@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
-import type { ChatSessionTurn, ChatTokenUsage } from "@/lib/api/chat";
+import type {
+  ChatSessionListResponse,
+  ChatSessionTurn,
+  ChatTokenUsage,
+} from "@/lib/api/chat";
 import { ChatStreamError, streamChat } from "@/lib/api/chat";
 import { errorMessage } from "@/lib/api/error-message";
 import { useAuth } from "@/lib/auth/context";
@@ -48,6 +53,9 @@ export function useChatSession() {
   const [tokenUsage, setTokenUsage] = useState<ChatTokenUsage | null>(null);
   const [quotaUsed, setQuotaUsed] = useState<number | null>(null);
   const [truncatedNotice, setTruncatedNotice] = useState(false);
+  const [sessionTitle, setSessionTitle] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const queryClient = useQueryClient();
   const serverContext = useChatServerContext();
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -113,6 +121,8 @@ export function useChatSession() {
     setInput("");
     setIsStreaming(false);
     setTruncatedNotice(false);
+    setSessionTitle(null);
+    setSuggestions([]);
     setSessionId(crypto.randomUUID());
     inputRef.current?.focus();
   }, [cancelStream]);
@@ -126,10 +136,13 @@ export function useChatSession() {
         lastPromptTokens: number;
         contextMax: number;
       },
+      title?: string | null,
     ) => {
       cancelStream();
       setSessionId(id);
       setTruncatedNotice(false);
+      setSessionTitle(title ?? null);
+      setSuggestions([]);
       setMessages(
         turns.map((turn) => {
           if (turn.role === "user") {
@@ -170,6 +183,7 @@ export function useChatSession() {
   const runAssistantTurn = useCallback(
     async (userText: string, options: { appendUserMessage: boolean }) => {
       cancelStream();
+      setSuggestions([]);
 
       const userMessage: ChatMessage = {
         id: crypto.randomUUID(),
@@ -204,6 +218,8 @@ export function useChatSession() {
       setIsStreaming(true);
       setTruncatedNotice(false);
 
+      // A previous stream may still be open, delivering post-answer title/suggestions.
+      abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
 
@@ -252,9 +268,31 @@ export function useChatSession() {
                   ),
                 );
                 break;
+              case "title":
+                setSessionTitle(event.title);
+                queryClient.setQueryData<ChatSessionListResponse>(
+                  ["chat-sessions"],
+                  (current) =>
+                    current
+                      ? {
+                          ...current,
+                          sessions: current.sessions.map((session) =>
+                            session.sessionId === sessionId
+                              ? { ...session, title: event.title }
+                              : session,
+                          ),
+                        }
+                      : current,
+                );
+                break;
+              case "suggestions":
+                setSuggestions(event.suggestions);
+                break;
               case "error":
                 throw new ChatStreamError(event.message, 0);
               case "done":
+                // The answer is complete; title/suggestions may still arrive on this stream.
+                setIsStreaming(false);
                 if (event.truncated) {
                   setTruncatedNotice(true);
                 }
@@ -330,11 +368,21 @@ export function useChatSession() {
           return next;
         });
       } finally {
-        setIsStreaming(false);
-        abortRef.current = null;
+        if (abortRef.current === controller) {
+          setIsStreaming(false);
+          abortRef.current = null;
+        }
       }
     },
-    [cancelStream, messages, serverContext, sessionId, chatQuota, refreshUser],
+    [
+      cancelStream,
+      messages,
+      serverContext,
+      sessionId,
+      chatQuota,
+      refreshUser,
+      queryClient,
+    ],
   );
 
   const sendMessage = useCallback(async () => {
@@ -369,6 +417,8 @@ export function useChatSession() {
     quotaExceeded,
     serverContext,
     sessionId,
+    sessionTitle,
+    suggestions,
     truncatedNotice,
     inputRef,
     pickSuggestion,

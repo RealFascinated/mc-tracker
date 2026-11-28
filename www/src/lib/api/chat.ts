@@ -41,11 +41,14 @@ export type ChatStreamEvent =
       finishReason?: string;
       quotaUsed?: number;
     }
+  | { type: "title"; title: string }
+  | { type: "suggestions"; suggestions: string[] }
   | { type: "error"; message: string };
 
 export type ChatSessionListItem = {
   sessionId: string;
   updatedAt: string;
+  title: string | null;
   preview: string;
   turnCount: number;
 };
@@ -63,6 +66,7 @@ export type ChatSessionTurn = {
 
 export type ChatSessionDetailResponse = {
   sessionId: string;
+  title: string | null;
   turns: ChatSessionTurn[];
   tokensUsed: number;
   lastPromptTokens: number;

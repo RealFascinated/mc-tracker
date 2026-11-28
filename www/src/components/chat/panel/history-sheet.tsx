@@ -58,6 +58,7 @@ type ChatHistorySheetProps = {
       Awaited<ReturnType<typeof fetchChatSession>>,
       "tokensUsed" | "lastPromptTokens" | "contextMax"
     >,
+    title: string | null,
   ) => void;
   onDeleteActiveSession: () => void;
 };
@@ -103,11 +104,16 @@ export function ChatHistorySheet({
   async function handleSelect(sessionId: string) {
     try {
       const detail = await fetchChatSession(sessionId);
-      onLoadSession(detail.sessionId, detail.turns, {
-        tokensUsed: detail.tokensUsed,
-        lastPromptTokens: detail.lastPromptTokens,
-        contextMax: detail.contextMax,
-      });
+      onLoadSession(
+        detail.sessionId,
+        detail.turns,
+        {
+          tokensUsed: detail.tokensUsed,
+          lastPromptTokens: detail.lastPromptTokens,
+          contextMax: detail.contextMax,
+        },
+        detail.title,
+      );
       setOpen(false);
     } catch (err) {
       toast.error(errorMessage(err));
@@ -196,6 +202,7 @@ export function ChatHistorySheet({
               <ul className="flex flex-col gap-2.5">
                 {data.sessions.map((session) => {
                   const isActive = session.sessionId === activeSessionId;
+                  const label = session.title ?? session.preview;
 
                   return (
                     <li key={session.sessionId}>
@@ -224,7 +231,7 @@ export function ChatHistorySheet({
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="line-clamp-2 text-sm leading-snug font-medium text-foreground">
-                              {session.preview}
+                              {label}
                             </span>
                             <span className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-2 text-xs">
                               <time dateTime={session.updatedAt}>
@@ -246,12 +253,12 @@ export function ChatHistorySheet({
                                 variant="ghost"
                                 size="icon-sm"
                                 className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive size-8"
-                                aria-label={`Delete conversation: ${session.preview}`}
+                                aria-label={`Delete conversation: ${label}`}
                                 onClick={(event) => {
                                   event.stopPropagation();
                                   setPendingDelete({
                                     sessionId: session.sessionId,
-                                    preview: session.preview,
+                                    preview: label,
                                   });
                                 }}
                               >

@@ -45,6 +45,8 @@ export function TrackerChatWidget({ open, onClose }: TrackerChatWidgetProps) {
     quotaExceeded,
     serverContext,
     sessionId,
+    sessionTitle,
+    suggestions,
     inputRef,
     pickSuggestion,
     cancelStream,
@@ -113,6 +115,7 @@ export function TrackerChatWidget({ open, onClose }: TrackerChatWidgetProps) {
             isAuthenticated={isAuthenticated}
             tokenUsage={tokenUsage}
             sessionId={sessionId}
+            sessionTitle={sessionTitle}
             canStartNewChat={canStartNewChat}
             displayPrefs={displayPrefs}
             onShowToolCallsChange={setShowToolCalls}
@@ -170,7 +173,6 @@ export function TrackerChatWidget({ open, onClose }: TrackerChatWidgetProps) {
               </div>
 
               <TrackerChatComposer
-                sessionId={sessionId}
                 messagesCount={messages.length}
                 input={input}
                 inputRef={inputRef}
@@ -179,7 +181,7 @@ export function TrackerChatWidget({ open, onClose }: TrackerChatWidgetProps) {
                 truncatedNotice={truncatedNotice}
                 followUpSuggestionsExpanded={followUpSuggestionsExpanded}
                 chatQuota={chatQuota}
-                serverName={serverContext?.serverName}
+                suggestions={suggestions}
                 onInputChange={setInput}
                 onSendMessage={sendMessage}
                 onCancelStream={cancelStream}

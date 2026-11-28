@@ -19,7 +19,6 @@ import { ChatSuggestions } from "@/components/chat/panel/suggestions";
 import { QuotaUsage } from "@/components/chat/panel/quota-usage";
 
 type TrackerChatComposerProps = {
-  sessionId: string;
   messagesCount: number;
   input: string;
   inputRef: RefObject<HTMLTextAreaElement | null>;
@@ -28,7 +27,7 @@ type TrackerChatComposerProps = {
   truncatedNotice: boolean;
   followUpSuggestionsExpanded: boolean;
   chatQuota: ChatQuota | null;
-  serverName?: string;
+  suggestions: readonly string[];
   onInputChange: (value: string) => void;
   onSendMessage: () => void;
   onCancelStream: () => void;
@@ -37,7 +36,6 @@ type TrackerChatComposerProps = {
 };
 
 export function TrackerChatComposer({
-  sessionId,
   messagesCount,
   input,
   inputRef,
@@ -46,7 +44,7 @@ export function TrackerChatComposer({
   truncatedNotice,
   followUpSuggestionsExpanded,
   chatQuota,
-  serverName,
+  suggestions,
   onInputChange,
   onSendMessage,
   onCancelStream,
@@ -61,15 +59,16 @@ export function TrackerChatComposer({
           still saved.
         </p>
       ) : null}
-      {messagesCount > 0 && !isStreaming && followUpSuggestionsExpanded ? (
+      {messagesCount > 0 &&
+      !isStreaming &&
+      followUpSuggestionsExpanded &&
+      suggestions.length > 0 ? (
         <div className="px-3 pt-2">
           <ChatSuggestions
-            key={`${sessionId}:${messagesCount}`}
             variant="follow-up"
             disabled={quotaExceeded}
             onPick={onPickSuggestion}
-            rotationKey={`${sessionId}:${messagesCount}`}
-            serverName={serverName}
+            suggestions={suggestions}
           />
         </div>
       ) : null}
