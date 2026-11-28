@@ -145,7 +145,6 @@ function AsnDetailPage() {
           <DashboardCard className="hero-chart-panel">
             <DashboardCardHeader
               title="Player history"
-              subtitle="Combined players online across this network."
             />
             <AsnPlayersChart
               asn={asnDetail.asn}

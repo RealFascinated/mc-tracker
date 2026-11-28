@@ -98,7 +98,6 @@ function ServerDetailPage() {
           <DashboardCard className="hero-chart-panel">
             <DashboardCardHeader
               title="Player history"
-              subtitle="Players online over the selected period."
               trailingAction={
                 <OverlayToggleGroup
                   aria-label="Chart overlays"

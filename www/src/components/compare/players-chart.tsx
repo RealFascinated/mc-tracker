@@ -91,7 +91,6 @@ export function ComparePlayersChart({
     <DashboardCard className="hero-chart-panel">
       <DashboardCardHeader
         title="Player history"
-        subtitle="Players online per server over the selected period."
         trailingAction={
           <div className="flex flex-wrap items-center gap-2">
             <SegmentedControl
