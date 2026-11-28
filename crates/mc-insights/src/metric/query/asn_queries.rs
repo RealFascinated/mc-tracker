@@ -14,7 +14,7 @@ fn deduped_players_by_asn(environment: &str) -> String {
 }
 
 /// `sum by (asn, asn_org) (max by (id, type, asn, asn_org) (...))`
-fn players_by_asn_series(environment: &str) -> String {
+pub fn players_by_asn_series(environment: &str) -> String {
     format!(
         r#"sum by (asn, asn_org) ({})"#,
         deduped_players_by_asn(environment)

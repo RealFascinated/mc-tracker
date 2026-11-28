@@ -1,9 +1,15 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { createListQueryOptions } from "@/lib/api/list-query";
-import { getAsn, getAsnTimeseries, getAsns } from "@/lib/api/asns";
+import {
+  getAsn,
+  getAsnTimeseries,
+  getAsns,
+  getPerAsnTimeseries,
+} from "@/lib/api/asns";
 import {
   asnQueryKey,
+  asnsPerAsnTimeseriesQueryKey,
   asnsQueryKey,
   asnsTimeseriesQueryKey,
 } from "@/lib/api/query-keys";
@@ -13,7 +19,12 @@ import {
   metricTimeWindowToEpochWindow,
 } from "@/lib/metrics/time-window";
 
-export { asnQueryKey, asnsQueryKey, asnsTimeseriesQueryKey };
+export {
+  asnQueryKey,
+  asnsPerAsnTimeseriesQueryKey,
+  asnsQueryKey,
+  asnsTimeseriesQueryKey,
+};
 
 export const asnsQueryOptions = createListQueryOptions({
   queryKey: asnsQueryKey,
@@ -25,6 +36,19 @@ export function asnQueryOptions(asn: string, asnOrg: string) {
     queryKey: [...asnQueryKey, asn, asnOrg] as const,
     queryFn: () => getAsn(asn, asnOrg),
     enabled: asn.length > 0,
+  });
+}
+
+export function perAsnTimeseriesQueryOptions(window: MetricTimeWindow) {
+  return queryOptions({
+    queryKey: [
+      ...asnsPerAsnTimeseriesQueryKey,
+      metricTimeWindowQueryKey(window),
+    ] as const,
+    queryFn: () => {
+      const { from, to } = metricTimeWindowToEpochWindow(window);
+      return getPerAsnTimeseries(from, to);
+    },
   });
 }
 

@@ -4,12 +4,16 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card } from "@/components/ui/card";
 import { SegmentedToggleGroup } from "@/components/dashboard/controls/segmented-toggle-group";
-import { TotalPlayersChart } from "@/components/dashboard/charts/total-players-chart";
+import {
+  AsnPlayersStackedChart,
+  TotalPlayersChart,
+} from "@/components/dashboard/charts/total-players-chart";
 import type { MetricTimeWindow } from "@/lib/metrics/time-window";
 
 type HeroChartPanelProps = {
   hasServers: boolean;
   window: MetricTimeWindow;
+  scope?: "servers" | "asns";
 };
 
 function HeroLegend({
@@ -33,9 +37,15 @@ function HeroLegend({
   );
 }
 
-export function HeroChartPanel({ hasServers, window }: HeroChartPanelProps) {
+export function HeroChartPanel({
+  hasServers,
+  window,
+  scope = "servers",
+}: HeroChartPanelProps) {
   const [showAnnotations, setShowAnnotations] = useState(false);
   const [mode, setMode] = useState<"overall" | "servers">("overall");
+
+  const isAsnScope = scope === "asns";
 
   return (
     <Card className="gap-3 p-4">
@@ -45,50 +55,58 @@ export function HeroChartPanel({ hasServers, window }: HeroChartPanelProps) {
             Players online
           </h2>
           <p className="mt-0.5 text-[12.5px] text-muted-foreground">
-            Total across all tracked servers
+            {isAsnScope
+              ? "Per network across all tracked servers"
+              : "Total across all tracked servers"}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {mode === "overall" ? (
-            <HeroLegend
-              series={[
-                { label: "Total", color: "var(--chart-1)" },
-                { label: "Java", color: "var(--chart-2)" },
-                { label: "Bedrock", color: "var(--chart-3)" },
-              ]}
+        {isAsnScope ? null : (
+          <div className="flex flex-wrap items-center gap-3">
+            {mode === "overall" ? (
+              <HeroLegend
+                series={[
+                  { label: "Total", color: "var(--chart-1)" },
+                  { label: "Java", color: "var(--chart-2)" },
+                  { label: "Bedrock", color: "var(--chart-3)" },
+                ]}
+              />
+            ) : null}
+            <Label
+              htmlFor="global-chart-annotations"
+              className="text-xs font-normal text-muted-foreground"
+            >
+              Annotations
+            </Label>
+            <Switch
+              id="global-chart-annotations"
+              size="sm"
+              checked={showAnnotations}
+              onCheckedChange={setShowAnnotations}
+              aria-label="Show annotations"
             />
-          ) : null}
-          <Label
-            htmlFor="global-chart-annotations"
-            className="text-xs font-normal text-muted-foreground"
-          >
-            Annotations
-          </Label>
-          <Switch
-            id="global-chart-annotations"
-            size="sm"
-            checked={showAnnotations}
-            onCheckedChange={setShowAnnotations}
-            aria-label="Show annotations"
-          />
-          <SegmentedToggleGroup
-            value={mode}
-            options={[
-              { value: "overall", label: "Overall" },
-              { value: "servers", label: "Servers" },
-            ]}
-            onValueChange={setMode}
-            aria-label="Chart mode"
-          />
-        </div>
+            <SegmentedToggleGroup
+              value={mode}
+              options={[
+                { value: "overall", label: "Overall" },
+                { value: "servers", label: "Servers" },
+              ]}
+              onValueChange={setMode}
+              aria-label="Chart mode"
+            />
+          </div>
+        )}
       </div>
-      <TotalPlayersChart
-        hasServers={hasServers}
-        window={window}
-        height={320}
-        showAnnotations={showAnnotations}
-        mode={mode}
-      />
+      {isAsnScope ? (
+        <AsnPlayersStackedChart window={window} height={320} />
+      ) : (
+        <TotalPlayersChart
+          hasServers={hasServers}
+          window={window}
+          height={320}
+          showAnnotations={showAnnotations}
+          mode={mode}
+        />
+      )}
     </Card>
   );
 }

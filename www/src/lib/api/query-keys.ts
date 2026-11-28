@@ -16,4 +16,10 @@ export const asnQueryKey = ["asns", "detail"] as const;
 
 export const asnsTimeseriesQueryKey = ["asns", "timeseries"] as const;
 
+export const asnsPerAsnTimeseriesQueryKey = [
+  "asns",
+  "timeseries",
+  "per-asn",
+] as const;
+
 export const pinnedServersQueryKey = ["pinned-servers"] as const;

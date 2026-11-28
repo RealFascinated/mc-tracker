@@ -8,7 +8,7 @@ mod server_queries;
 mod step_policy;
 mod vm_query;
 
-pub use asn_queries::{peak_players_24h_by_asn, players_for_asn_series};
+pub use asn_queries::{peak_players_24h_by_asn, players_by_asn_series, players_for_asn_series};
 pub use lane::AlignedLane;
 pub use promql::avg_over_time;
 pub use query_window::MetricQueryWindow;

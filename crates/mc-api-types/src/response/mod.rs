@@ -28,7 +28,10 @@ pub use self::chat_session::{
 pub use self::chat_stream::{ChatStreamEvent, ChatTokenUsage, ChatToolCallRecord};
 pub use self::error::{ApiError, ApiErrorCode, ErrorTarget, PartialError};
 pub use self::health::HealthResponse;
-pub use self::insights::{ServersCompareTimeseriesItem, ServersCompareTimeseriesResponse};
+pub use self::insights::{
+    PerAsnTimeseriesItem, PerAsnTimeseriesResponse, ServersCompareTimeseriesItem,
+    ServersCompareTimeseriesResponse,
+};
 pub use self::monitored_server_events::MonitoredServerEventResponse;
 pub use self::pinned_servers::PinnedServersListResponse;
 pub use self::server_suggestions::{

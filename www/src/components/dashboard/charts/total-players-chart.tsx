@@ -1,12 +1,13 @@
 import { useMemo } from "react";
 
 import { PlayersMetricChart } from "@/components/dashboard/charts/players-metric-chart";
+import { StackedEntityPlayersChart } from "@/components/dashboard/charts/stacked-entity-players-chart";
+import type { StackedEntityLane } from "@/components/dashboard/charts/stacked-entity-players-chart";
 import { MetricChartView } from "@/components/metrics/metric-chart-view";
-import {
-  EMPTY_METRIC_TIME_SERIES,
-  timeseriesToMetric,
-} from "@/lib/api/metric-timeseries";
-import type { MetricTimeSeries } from "@/lib/api/metric-timeseries";
+import { EMPTY_METRIC_TIME_SERIES } from "@/lib/api/metric-timeseries";
+import { asnChartSlug, asnDisplayName } from "@/lib/api/asns";
+import type { PerAsnTimeseriesResponse } from "@/lib/api/asns";
+import { perAsnTimeseriesQueryOptions } from "@/lib/api/asns.queries";
 import {
   perServerTimeseriesQueryOptions,
   totalTimeseriesQueryOptions,
@@ -18,17 +19,8 @@ import type {
 import { toVisibleTimeseriesOptions } from "@/lib/api/visible-timeseries-options";
 import type { VisibleTimeseriesQueryOptions } from "@/lib/api/visible-timeseries-options";
 import { totalPlayersChart } from "@/lib/metrics/charts/players";
-import type { ChartDefinition } from "@/lib/metrics/charts/types";
-import {
-  DASHBOARD_CHART_EMPTY_MESSAGE,
-  DASHBOARD_CHART_PROPS,
-  DASHBOARD_PLAYER_HISTORY_ERROR_MESSAGE,
-} from "@/lib/metrics/dashboard-chart-constants";
+import { DASHBOARD_CHART_PROPS } from "@/lib/metrics/dashboard-chart-constants";
 import type { MetricTimeWindow } from "@/lib/metrics/time-window";
-import { useVisibleTimeseriesQuery } from "@/hooks/timeseries/use-visible-timeseries-query";
-import { useIntersectionVisible } from "@/hooks/use-intersection-visible";
-import { LoadingState } from "@/components/loading-state";
-import { ChartEmpty } from "@/components/metrics/chart-empty";
 
 type TotalPlayersChartProps = {
   hasServers: boolean;
@@ -38,68 +30,34 @@ type TotalPlayersChartProps = {
   mode?: "overall" | "servers";
 };
 
-function buildPerServerChartDefinition(
-  servers: PerServerTimeseriesItem[],
-): ChartDefinition {
+function serverLane(server: PerServerTimeseriesItem): StackedEntityLane {
   return {
-    id: "total-players-per-server",
-    title: "Total players",
-    series: servers.map((server) => ({
-      key: `server_${server.id}`,
-      label: server.name,
-      unit: "count" as const,
-      axis: "left",
-      fill: true,
-    })),
-    axes: {
-      left: { unit: "count" as const, yRange: "autoMin" as const },
-    },
+    key: `server_${server.id}`,
+    label: server.name,
+    timeseries: server,
   };
 }
 
-function perServerToMetricTimeSeries(response: {
-  from: number;
-  to: number;
-  servers: PerServerTimeseriesItem[];
-}): MetricTimeSeries {
-  if (response.servers.length === 0) return EMPTY_METRIC_TIME_SERIES;
+function selectServerLanes(
+  response: PerServerTimeseriesResponse,
+): StackedEntityLane[] {
+  return response.servers.map(serverLane);
+}
 
-  const allTimestamps = new Set<number>();
-  const serverLanes: Array<{
-    key: string;
-    timestamps: number[];
-    values: Array<number | null>;
-  }> = [];
-
-  for (const server of response.servers) {
-    const metric = timeseriesToMetric(server);
-    const lane = metric.series.players_online;
-    const ts = metric.timestamps;
-    for (const t of ts) allTimestamps.add(t);
-    serverLanes.push({
-      key: `server_${server.id}`,
-      timestamps: ts,
-      values: lane,
-    });
-  }
-
-  const timestamps = [...allTimestamps].sort((a, b) => a - b);
-  const series: Record<string, Array<number | null>> = {};
-
-  for (const lane of serverLanes) {
-    const valueMap = new Map(
-      lane.timestamps.map((t, i) => [t, lane.values[i]]),
-    );
-    series[lane.key] = timestamps.map((t) => valueMap.get(t) ?? null);
-  }
-
+function asnLane(
+  asn: PerAsnTimeseriesResponse["asns"][number],
+): StackedEntityLane {
   return {
-    from: response.from,
-    to: response.to,
-    step: null,
-    timestamps,
-    series,
+    key: `asn_${asnChartSlug(asn.asn, asn.asnOrg)}`,
+    label: asnDisplayName(asn),
+    timeseries: asn,
   };
+}
+
+function selectAsnLanes(
+  response: PerAsnTimeseriesResponse,
+): StackedEntityLane[] {
+  return response.asns.map(asnLane);
 }
 
 export function TotalPlayersChart({
@@ -153,69 +111,36 @@ type PerServerChartProps = {
 };
 
 function PerServerChart({ timeseriesOptions, height }: PerServerChartProps) {
-  const { ref, isIntersecting, hasBeenVisible } = useIntersectionVisible();
-  const { data, isPending, isError } =
-    useVisibleTimeseriesQuery<PerServerTimeseriesResponse>(
-      timeseriesOptions,
-      isIntersecting,
-      true,
-    );
+  return (
+    <StackedEntityPlayersChart
+      timeseriesOptions={timeseriesOptions}
+      height={height}
+      chartId="total-players-per-server"
+      selectLanes={selectServerLanes}
+    />
+  );
+}
 
-  const chartData = useMemo(() => {
-    if (!data) return null;
-    return perServerToMetricTimeSeries(data);
-  }, [data]);
+type AsnPlayersStackedChartProps = {
+  window: MetricTimeWindow;
+  height?: number;
+};
 
-  const chartDef = useMemo(() => {
-    if (!data) return null;
-    return buildPerServerChartDefinition(data.servers);
-  }, [data]);
-
-  if (!hasBeenVisible && !data) {
-    return <div ref={ref} style={{ height }} aria-hidden />;
-  }
-
-  if (isError) {
-    return (
-      <div ref={ref} className="w-full">
-        <ChartEmpty
-          message={DASHBOARD_PLAYER_HISTORY_ERROR_MESSAGE}
-          height={height}
-          className="text-sm text-destructive"
-        />
-      </div>
-    );
-  }
-
-  const showLoading = isIntersecting && isPending && !data;
+export function AsnPlayersStackedChart({
+  window,
+  height = 320,
+}: AsnPlayersStackedChartProps) {
+  const timeseriesOptions = useMemo(
+    () => toVisibleTimeseriesOptions(perAsnTimeseriesQueryOptions(window)),
+    [window],
+  );
 
   return (
-    <div ref={ref} className="relative" style={{ height }}>
-      {chartDef && chartData ? (
-        <MetricChartView
-          def={chartDef}
-          data={chartData}
-          height={height}
-          emptyMessage={DASHBOARD_CHART_EMPTY_MESSAGE}
-          className="h-full"
-          mode="stack"
-          {...DASHBOARD_CHART_PROPS}
-        />
-      ) : (
-        <MetricChartView
-          def={totalPlayersChart}
-          data={EMPTY_METRIC_TIME_SERIES}
-          height={height}
-          emptyMessage={DASHBOARD_CHART_EMPTY_MESSAGE}
-          className="h-full"
-          {...DASHBOARD_CHART_PROPS}
-        />
-      )}
-      {showLoading ? (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-card/80">
-          <LoadingState message="Loading player history…" />
-        </div>
-      ) : null}
-    </div>
+    <StackedEntityPlayersChart
+      timeseriesOptions={timeseriesOptions}
+      height={height}
+      chartId="total-players-per-asn"
+      selectLanes={selectAsnLanes}
+    />
   );
 }

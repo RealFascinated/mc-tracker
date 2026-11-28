@@ -100,6 +100,7 @@ pub fn router(
         .route("/servers/{id}/timeseries", get(server_timeseries))
         .route("/asns", get(list_asns))
         .route("/asns/timeseries", get(asn_timeseries))
+        .route("/asns/timeseries/per-asn", get(per_asn_timeseries))
         .route("/asns/{asn}", get(get_asn))
         .merge(crate::chat::router())
         .merge(crate::pinned_servers::router())
@@ -271,6 +272,20 @@ async fn asn_timeseries(
             query.from,
             query.to,
         )
+        .await
+    {
+        Ok(response) => Json(response).into_response(),
+        Err(err) => map_insights_error(err),
+    }
+}
+
+async fn per_asn_timeseries(
+    State(state): State<AppState>,
+    Query(query): Query<TimeseriesQuery>,
+) -> Response {
+    match state
+        .insights
+        .per_asn_players_lanes(state.manager.as_ref(), query.from, query.to)
         .await
     {
         Ok(response) => Json(response).into_response(),

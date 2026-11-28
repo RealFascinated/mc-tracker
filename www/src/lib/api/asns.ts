@@ -41,6 +41,17 @@ export type AsnTimeseriesResponse = TimeseriesResponse & {
   asnOrg: string;
 };
 
+export type PerAsnTimeseriesItem = TimeseriesResponse & {
+  asn: string;
+  asnOrg: string;
+};
+
+export type PerAsnTimeseriesResponse = {
+  from: number;
+  to: number;
+  asns: PerAsnTimeseriesItem[];
+};
+
 export type AsnDetailSearch = {
   asnOrg?: string;
 };
@@ -126,4 +137,15 @@ export function getAsnTimeseries(
   return apiFetch<AsnTimeseriesResponse>(`/asns/timeseries?${params}`, {
     credentials: "omit",
   });
+}
+
+export function getPerAsnTimeseries(from: number, to: number) {
+  const params = new URLSearchParams({
+    from: String(from),
+    to: String(to),
+  });
+  return apiFetch<PerAsnTimeseriesResponse>(
+    `/asns/timeseries/per-asn?${params}`,
+    { credentials: "omit" },
+  );
 }

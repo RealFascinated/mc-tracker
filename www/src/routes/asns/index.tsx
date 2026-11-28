@@ -212,6 +212,7 @@ function AsnsPage() {
             <HeroChartPanel
               hasServers={globalSummary.trackedServers > 0}
               window={timeWindow}
+              scope="asns"
             />
 
             {!asnsData ? (

@@ -4,8 +4,8 @@ use mc_common::constants::time::SECONDS_PER_DAY_U64;
 
 use crate::error::InsightsError;
 use crate::metric::{
-    avg_over_time, per_server_players_series, player_count_series, players_for_asn_series,
-    total_players_by_type_series, total_players_series, VmRangeQuery,
+    avg_over_time, per_server_players_series, player_count_series, players_by_asn_series,
+    players_for_asn_series, total_players_by_type_series, total_players_series, VmRangeQuery,
 };
 
 use super::resolution::PlayersResolution;
@@ -110,13 +110,11 @@ pub fn build_players_query(
     builder.build().map_err(InsightsError::from)
 }
 
-pub fn build_per_server_players_query(
-    environment: &str,
+fn build_chart_lanes_query(
+    promql: String,
     from_epoch: i64,
     to_epoch: i64,
 ) -> Result<VmRangeQuery, InsightsError> {
-    let promql = per_server_players_series(environment);
-
     VmRangeQuery::builder()
         .promql(promql)
         .set_from(from_epoch)
@@ -124,6 +122,22 @@ pub fn build_per_server_players_query(
         .chart_step()
         .build()
         .map_err(InsightsError::from)
+}
+
+pub fn build_per_server_players_query(
+    environment: &str,
+    from_epoch: i64,
+    to_epoch: i64,
+) -> Result<VmRangeQuery, InsightsError> {
+    build_chart_lanes_query(per_server_players_series(environment), from_epoch, to_epoch)
+}
+
+pub fn build_per_asn_players_query(
+    environment: &str,
+    from_epoch: i64,
+    to_epoch: i64,
+) -> Result<VmRangeQuery, InsightsError> {
+    build_chart_lanes_query(players_by_asn_series(environment), from_epoch, to_epoch)
 }
 
 #[cfg(test)]

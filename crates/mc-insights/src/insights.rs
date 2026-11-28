@@ -8,8 +8,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use chrono::{DateTime, SecondsFormat};
 use mc_api_types::{
-    AsnTimeseriesResponse, PlayersMonthPeak, ServerTimeseriesResponse,
-    ServersCompareTimeseriesItem, ServersCompareTimeseriesResponse, TimeseriesLanes,
+    AsnTimeseriesResponse, PerAsnTimeseriesItem, PerAsnTimeseriesResponse, PlayersMonthPeak,
+    ServerTimeseriesResponse, ServersCompareTimeseriesItem, ServersCompareTimeseriesResponse,
+    TimeseriesLanes,
 };
 use tokio::sync::RwLock;
 use tracing::warn;
@@ -17,9 +18,9 @@ use uuid::Uuid;
 
 use crate::catalog::{AsnPeakKey, ServerCatalog};
 use crate::core::{
-    build_per_server_players_query, compare_servers_chart, current_month_start, fetch_asn_lane,
-    fetch_server_lane, fetch_total_lane, fetch_total_lane_by_type, lane_to_timeseries_lanes,
-    parse_chart_epochs, PlayersResolution,
+    build_per_asn_players_query, build_per_server_players_query, compare_servers_chart,
+    current_month_start, fetch_asn_lane, fetch_server_lane, fetch_total_lane,
+    fetch_total_lane_by_type, lane_to_timeseries_lanes, parse_chart_epochs, PlayersResolution,
 };
 use crate::error::InsightsError;
 use crate::metric::AlignedLane;
@@ -481,6 +482,43 @@ impl Insights {
             servers,
             errors: vec![],
         })
+    }
+
+    pub async fn per_asn_players_lanes(
+        &self,
+        catalog: &dyn ServerCatalog,
+        from: i64,
+        to: i64,
+    ) -> Result<PerAsnTimeseriesResponse, InsightsError> {
+        parse_chart_epochs(from, to)?;
+        let query = build_per_asn_players_query(catalog.environment(), from, to)?;
+
+        let labeled_lanes = self
+            .query_client
+            .read()
+            .await
+            .execute_labeled_lanes_by(&query, &[labels::ASN, labels::ASN_ORG])
+            .await
+            .map_err(InsightsError::from)?;
+
+        let mut asns = Vec::with_capacity(labeled_lanes.len());
+
+        for (key, lane) in &labeled_lanes {
+            let mut lanes = TimeseriesLanes::new(from, to);
+            lanes.insert_lane(
+                mc_api_types::timeseries_keys::PLAYERS_ONLINE,
+                lane.step_secs,
+                lane.timestamps.clone(),
+                lane.values.clone(),
+            );
+            asns.push(PerAsnTimeseriesItem {
+                asn: key[0].clone(),
+                asn_org: key[1].clone(),
+                timeseries: lanes,
+            });
+        }
+
+        Ok(PerAsnTimeseriesResponse { from, to, asns })
     }
 
     pub async fn asn_players_lanes(

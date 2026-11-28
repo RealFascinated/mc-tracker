@@ -190,19 +190,39 @@ impl VmQueryClient {
         query: &VmRangeQuery,
         label_key: &str,
     ) -> Result<BTreeMap<String, AlignedLane>, MetricsError> {
+        let labeled = self.execute_labeled_lanes_by(query, &[label_key]).await?;
+        let mut lanes = BTreeMap::new();
+        for (mut key, lane) in labeled {
+            lanes.insert(key.remove(0), lane);
+        }
+        Ok(lanes)
+    }
+
+    /// Execute a range query and return one aligned lane per labeled result,
+    /// keyed by the ordered values of `label_keys` (e.g. `["asn", "asn_org"]`).
+    /// Results missing any of the labels are skipped.
+    pub async fn execute_labeled_lanes_by(
+        &self,
+        query: &VmRangeQuery,
+        label_keys: &[&str],
+    ) -> Result<Vec<(Vec<String>, AlignedLane)>, MetricsError> {
         let vm_query = query.to_vm_query()?;
         let response = self.execute(&vm_query).await?;
         let window = query.window();
         let step_secs = window.step_seconds();
 
-        let mut lanes = BTreeMap::new();
+        let mut lanes = Vec::new();
         for result in response.results {
-            let key = result
-                .metric
-                .get(label_key)
-                .and_then(|v| v.as_str())
-                .map(String::from)
-                .unwrap_or_default();
+            let mut key = Vec::with_capacity(label_keys.len());
+            for label_key in label_keys {
+                match result.metric.get(*label_key).and_then(|v| v.as_str()) {
+                    Some(value) if !value.is_empty() => key.push(value.to_string()),
+                    _ => {
+                        key.clear();
+                        break;
+                    }
+                }
+            }
             if key.is_empty() {
                 continue;
             }
@@ -217,14 +237,14 @@ impl VmQueryClient {
                 .collect();
 
             let (timestamps, values) = align_samples_to_window(window, &samples);
-            lanes.insert(
+            lanes.push((
                 key,
                 AlignedLane {
                     step_secs,
                     timestamps,
                     values,
                 },
-            );
+            ));
         }
 
         Ok(lanes)
