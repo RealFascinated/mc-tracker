@@ -13,11 +13,14 @@ import { toVisibleTimeseriesOptions } from "@/lib/api/visible-timeseries-options
 import { createPlayersChart } from "@/lib/metrics/charts/players";
 import type { MetricTimeWindow } from "@/lib/metrics/time-window";
 
+const ASN_CARD_CHART_HEIGHT = 88;
+
 type AsnMetricsGridProps = {
   asns: AsnListItem[];
   window: MetricTimeWindow;
   trackedAsns: number;
   headerTrailing?: ReactNode;
+  footer?: ReactNode;
 };
 
 function AsnMetricsCardHeader({ asn }: { asn: AsnListItem }) {
@@ -60,34 +63,40 @@ export function AsnMetricsGrid({
   window,
   trackedAsns,
   headerTrailing,
+  footer,
 }: AsnMetricsGridProps) {
   return (
-    <EntityMetricsGrid<AsnListItem, AsnTimeseriesResponse>
-      items={asns}
-      window={window}
-      trackedCount={trackedAsns}
-      getKey={(asn) => `${asn.asn}\u0000${asn.asnOrg}`}
-      renderHeader={(asn) => <AsnMetricsCardHeader asn={asn} />}
-      chartDef={(asn) => {
-        const slug = asnChartSlug(asn.asn, asn.asnOrg);
-        return createPlayersChart(`asn-players-${slug}`);
-      }}
-      timeseriesOptions={(asn, timeWindow) =>
-        toVisibleTimeseriesOptions(
-          asnTimeseriesQueryOptions(asn.asn, asn.asnOrg, timeWindow),
-        )
-      }
-      timeseriesEnabled={(asn) => asn.asn.length > 0}
-      headerTrailing={headerTrailing}
-      section={{
-        title: "Per ASN",
-        subtitleDefault: "Player history grouped by network",
-        subtitleFiltered: (shown, total) =>
-          `Showing ${shown} of ${total} networks`,
-        emptyTracked: "No networks are being tracked yet.",
-        emptyFiltered: "No networks to show.",
-        emptyFilteredHint: "Networks appear here once servers are tracked.",
-      }}
-    />
+    <div className="flex flex-col gap-3">
+      <EntityMetricsGrid<AsnListItem, AsnTimeseriesResponse>
+        items={asns}
+        window={window}
+        trackedCount={trackedAsns}
+        getKey={(asn) => `${asn.asn}\u0000${asn.asnOrg}`}
+        renderHeader={(asn) => <AsnMetricsCardHeader asn={asn} />}
+        chartHeight={ASN_CARD_CHART_HEIGHT}
+        chartVariant="sparkline"
+        chartDef={(asn) => {
+          const slug = asnChartSlug(asn.asn, asn.asnOrg);
+          return createPlayersChart(`asn-players-${slug}`);
+        }}
+        timeseriesOptions={(asn, timeWindow) =>
+          toVisibleTimeseriesOptions(
+            asnTimeseriesQueryOptions(asn.asn, asn.asnOrg, timeWindow),
+          )
+        }
+        timeseriesEnabled={(asn) => asn.asn.length > 0}
+        headerTrailing={headerTrailing}
+        section={{
+          title: "Networks",
+          subtitleDefault: "Ranked by current players",
+          subtitleFiltered: (shown, total) =>
+            `Showing ${shown} of ${total} networks`,
+          emptyTracked: "No networks are being tracked yet.",
+          emptyFiltered: "No networks to show.",
+          emptyFilteredHint: "Networks appear here once servers are tracked.",
+        }}
+      />
+      {footer}
+    </div>
   );
 }
