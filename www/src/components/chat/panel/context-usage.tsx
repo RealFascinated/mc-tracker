@@ -7,7 +7,7 @@ import {
 import type { ChatTokenUsage } from "@/lib/api/chat";
 import { cn } from "cnfast";
 
-import { formatCompactNumber, formatLocaleInteger } from "@/lib/formatter";
+import { formatCompactNumber } from "@/lib/formatter";
 
 type Tier = "ok" | "warn" | "hot";
 
@@ -17,42 +17,101 @@ const tierText: Record<Tier, string> = {
   hot: "text-destructive",
 };
 
-const tierBar: Record<Tier, string> = {
-  ok: "bg-foreground/70",
-  warn: "bg-status-degraded",
-  hot: "bg-destructive",
-};
+type Category = { key: string; label: string; color: string; tokens: number };
 
 function contextStats(usage: ChatTokenUsage) {
   const max = Math.max(usage.contextMax, 1);
   const ratio = Math.min(usage.promptTokens / max, 1);
   const tier: Tier = ratio >= 0.85 ? "hot" : ratio >= 0.6 ? "warn" : "ok";
-  return { ratio, pct: Math.round(ratio * 100), tier };
+  return { max, ratio, pct: Math.round(ratio * 100), tier };
 }
 
-function TokenRow({ label, value }: { label: string; value: number }) {
+function categories(usage: ChatTokenUsage): Category[] {
+  const b = usage.breakdown;
+  if (!b) {
+    return [
+      {
+        key: "used",
+        label: "Used",
+        color: "bg-foreground/70",
+        tokens: usage.promptTokens,
+      },
+    ];
+  }
+  return [
+    {
+      key: "system",
+      label: "System prompt",
+      color: "bg-chart-1",
+      tokens: b.system,
+    },
+    { key: "tools", label: "Tools", color: "bg-chart-2", tokens: b.tools },
+    {
+      key: "summary",
+      label: "Summary",
+      color: "bg-chart-3",
+      tokens: b.summary,
+    },
+    {
+      key: "messages",
+      label: "Messages",
+      color: "bg-chart-4",
+      tokens: b.messages,
+    },
+    {
+      key: "toolResults",
+      label: "Tool results",
+      color: "bg-chart-5",
+      tokens: b.toolResults,
+    },
+  ];
+}
+
+function LegendRow({
+  color,
+  label,
+  tokens,
+  max,
+}: {
+  color: string;
+  label: string;
+  tokens: number;
+  max: number;
+}) {
   return (
-    <div className="flex items-baseline justify-between gap-4">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="text-popover-foreground tabular-nums">
-        {formatLocaleInteger(value)}
-      </dd>
-    </div>
+    <li className="flex items-center gap-2">
+      <span className={cn("size-2 shrink-0 rounded-sm", color)} />
+      <span className="text-popover-foreground">{label}</span>
+      <span className="ml-auto tabular-nums text-popover-foreground">
+        {formatCompactNumber(tokens)}
+      </span>
+      <span className="w-9 text-right tabular-nums text-muted-foreground">
+        {Math.round((tokens / max) * 100)}%
+      </span>
+    </li>
   );
 }
 
 function ContextUsageTooltip({ usage }: { usage: ChatTokenUsage }) {
-  const { ratio, pct, tier } = contextStats(usage);
-  const cached = Math.min(usage.cachedTokens ?? 0, usage.promptTokens);
-  const remaining = Math.max(usage.contextMax - usage.promptTokens, 0);
-  const reasoning = usage.reasoningTokens ?? 0;
-  const output = Math.max(usage.completionTokens - reasoning, 0);
+  const { max, pct } = contextStats(usage);
+  const cats = categories(usage);
+  const free = Math.max(usage.contextMax - usage.promptTokens, 0);
+  const compactAt = usage.compactAt;
+  // Summary and tool results only get a legend row when non-zero.
+  const rows = usage.breakdown
+    ? cats.filter(
+        (c) => (c.key !== "summary" && c.key !== "toolResults") || c.tokens > 0,
+      )
+    : cats;
 
   return (
-    <div className="w-56 text-xs">
+    <div className="w-72 text-xs">
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-medium text-popover-foreground">Context</span>
-        <span className={cn("tabular-nums", tierText[tier])}>{pct}%</span>
+        <span className="tabular-nums text-muted-foreground">
+          {formatCompactNumber(usage.promptTokens)} /{" "}
+          {formatCompactNumber(usage.contextMax)} · {pct}%
+        </span>
       </div>
 
       <div
@@ -61,35 +120,45 @@ function ContextUsageTooltip({ usage }: { usage: ChatTokenUsage }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct}
-        className="mt-2 h-1 overflow-hidden rounded-full bg-muted"
+        className="relative mt-2.5 flex h-2 gap-px overflow-hidden rounded-full bg-foreground/10"
       >
-        <div
-          className={cn("h-full rounded-full", tierBar[tier])}
-          style={{ width: `${ratio * 100}%` }}
-        />
+        {cats
+          .filter((c) => c.tokens > 0)
+          .map((c) => (
+            <div
+              key={c.key}
+              className={cn("h-full", c.color)}
+              style={{ width: `${(c.tokens / max) * 100}%` }}
+            />
+          ))}
       </div>
-
-      <div className="mt-1.5 flex justify-between gap-3 text-[11px] tabular-nums text-muted-foreground">
-        <span>
-          {formatCompactNumber(usage.promptTokens)} /{" "}
-          {formatCompactNumber(usage.contextMax)}
-        </span>
-        <span>{formatCompactNumber(remaining)} left</span>
-      </div>
-
-      <dl className="mt-3 grid gap-1.5 border-t border-border pt-3 leading-tight">
-        <TokenRow label="Input" value={usage.promptTokens} />
-        {cached > 0 ? <TokenRow label="Cached" value={cached} /> : null}
-        <TokenRow label="Output" value={output} />
-        {reasoning > 0 ? <TokenRow label="Reasoning" value={reasoning} /> : null}
-        <TokenRow label="Session total" value={usage.sessionTotalTokens} />
-      </dl>
-
-      {tier === "hot" ? (
-        <p className="mt-3 text-[11px] leading-snug text-destructive">
-          Nearly full. Start a new chat for best results.
-        </p>
+      {compactAt !== undefined ? (
+        <div className="relative h-0">
+          <div
+            className="absolute -top-2.5 h-3 w-px bg-foreground/60"
+            style={{ left: `${Math.min(compactAt / max, 1) * 100}%` }}
+          />
+        </div>
       ) : null}
+
+      <ul className="mt-3 grid gap-1.5">
+        {rows.map((c) => (
+          <LegendRow
+            key={c.key}
+            color={c.color}
+            label={c.label}
+            tokens={c.tokens}
+            max={max}
+          />
+        ))}
+        <LegendRow
+          color="bg-foreground/10"
+          label="Free space"
+          tokens={free}
+          max={max}
+        />
+      </ul>
+
     </div>
   );
 }

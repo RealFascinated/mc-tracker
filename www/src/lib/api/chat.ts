@@ -16,12 +16,22 @@ export type ChatToolCallRecord = {
   name: string;
 };
 
+export type ChatTokenBreakdown = {
+  system: number;
+  tools: number;
+  summary: number;
+  messages: number;
+  toolResults: number;
+};
+
 export type ChatTokenUsage = {
   promptTokens: number;
   completionTokens: number;
   contextMax: number;
-  turnTotalTokens: number;
-  sessionTotalTokens: number;
+  /** Token count where auto-compaction triggers; absent for sessions loaded from history. */
+  compactAt?: number;
+  /** Estimated split of promptTokens; absent for sessions loaded from history. */
+  breakdown?: ChatTokenBreakdown;
   cachedTokens?: number;
   cacheWriteTokens?: number;
   reasoningTokens?: number;

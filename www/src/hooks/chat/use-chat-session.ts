@@ -166,8 +166,6 @@ export function useChatSession() {
           promptTokens: sessionUsage.lastPromptTokens,
           completionTokens: 0,
           contextMax: sessionUsage.contextMax,
-          turnTotalTokens: 0,
-          sessionTotalTokens: sessionUsage.tokensUsed,
         });
       } else {
         setTokenUsage(null);
