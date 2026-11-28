@@ -1,6 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { HistoryIcon, MessageSquareTextIcon, Trash2Icon } from "lucide-react";
-import { useState } from "react";
+import {
+  HistoryIcon,
+  MessageSquareTextIcon,
+  PencilIcon,
+  PlusIcon,
+  SearchIcon,
+  Trash2Icon,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -13,7 +20,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -29,24 +35,27 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import type { ChatSessionListItem } from "@/lib/api/chat";
 import {
   deleteChatSession,
   fetchChatSession,
   fetchChatSessions,
+  renameChatSession,
 } from "@/lib/api/chat";
 import { errorMessage } from "@/lib/api/error-message";
-import { formatTimeAgo } from "@/lib/formatter";
 import { cn } from "cnfast";
 
 type PendingDelete = {
   sessionId: string;
-  preview: string;
+  label: string;
 };
 
 type ChatHistorySheetProps = {
@@ -61,21 +70,83 @@ type ChatHistorySheetProps = {
     title: string | null,
   ) => void;
   onDeleteActiveSession: () => void;
+  onStartNewChat: () => void;
 };
+
+const GROUP_ORDER = ["Today", "Yesterday", "Previous 7 days", "Older"] as const;
+type GroupLabel = (typeof GROUP_ORDER)[number];
+
+function startOfDay(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function groupSessions(sessions: ChatSessionListItem[]) {
+  const now = new Date();
+  const today = startOfDay(now);
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const weekStart = new Date(today);
+  weekStart.setDate(weekStart.getDate() - 7);
+
+  const groups = new Map<GroupLabel, ChatSessionListItem[]>();
+  for (const session of sessions) {
+    const updated = new Date(session.updatedAt);
+    let label: GroupLabel = "Older";
+    if (Number.isNaN(updated.getTime())) {
+      label = "Older";
+    } else if (updated >= today) {
+      label = "Today";
+    } else if (updated >= yesterday) {
+      label = "Yesterday";
+    } else if (updated >= weekStart) {
+      label = "Previous 7 days";
+    }
+    groups.set(label, [...(groups.get(label) ?? []), session]);
+  }
+
+  return GROUP_ORDER.filter((label) => groups.has(label)).map((label) => ({
+    label,
+    sessions: groups.get(label) ?? [],
+  }));
+}
+
+function formatShortAge(value: string) {
+  const time = new Date(value).getTime();
+  if (Number.isNaN(time)) {
+    return "";
+  }
+  const minutes = Math.floor((Date.now() - time) / 60_000);
+  if (minutes < 1) {
+    return "now";
+  }
+  if (minutes < 60) {
+    return `${minutes}m`;
+  }
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    return `${hours}h`;
+  }
+  const days = Math.floor(hours / 24);
+  if (days < 30) {
+    return `${days}d`;
+  }
+  const months = Math.floor(days / 30);
+  if (months < 12) {
+    return `${months}mo`;
+  }
+  return `${Math.floor(months / 12)}y`;
+}
 
 function HistoryLoadingSkeleton() {
   return (
-    <ul className="flex flex-col gap-2.5" aria-hidden>
-      {Array.from({ length: 4 }, (_, index) => (
+    <ul className="flex flex-col gap-1" aria-hidden>
+      {Array.from({ length: 5 }, (_, index) => (
         <li
           key={index}
-          className="flex gap-3 rounded-lg border border-border px-4 py-3.5"
+          className="bg-muted/40 flex h-10 items-center gap-3 rounded-lg border border-transparent px-3"
         >
-          <Skeleton className="size-9 shrink-0 rounded-lg" />
-          <div className="flex min-w-0 flex-1 flex-col gap-2 py-0.5">
-            <Skeleton className="h-3.5 w-4/5 rounded-sm" />
-            <Skeleton className="h-3 w-1/3 rounded-sm" />
-          </div>
+          <Skeleton className="h-3.5 flex-1 rounded-sm" />
+          <Skeleton className="h-3 w-6 rounded-sm" />
         </li>
       ))}
     </ul>
@@ -86,12 +157,19 @@ export function ChatHistorySheet({
   activeSessionId,
   onLoadSession,
   onDeleteActiveSession,
+  onStartNewChat,
 }: ChatHistorySheetProps) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(
     null,
   );
   const [deleting, setDeleting] = useState(false);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const renameCommittedRef = useRef(false);
+  const renameSubmittingRef = useRef(false);
 
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ["chat-sessions"],
@@ -100,6 +178,49 @@ export function ChatHistorySheet({
   });
 
   const sessionCount = data?.sessions.length ?? 0;
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredSessions = useMemo(() => {
+    const sessions = data?.sessions ?? [];
+    if (!normalizedQuery) {
+      return sessions;
+    }
+    return sessions.filter((session) =>
+      (session.title ?? "").toLowerCase().includes(normalizedQuery),
+    );
+  }, [data?.sessions, normalizedQuery]);
+  const groups = useMemo(
+    () => groupSessions(filteredSessions),
+    [filteredSessions],
+  );
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest("input, textarea, select, [contenteditable='true']")
+      ) {
+        return;
+      }
+      event.preventDefault();
+      searchInputRef.current?.focus();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open]);
+
+  function handleOpenChange(nextOpen: boolean) {
+    setOpen(nextOpen);
+    if (!nextOpen) {
+      setQuery("");
+      setRenamingId(null);
+    }
+  }
 
   async function handleSelect(sessionId: string) {
     try {
@@ -117,6 +238,42 @@ export function ChatHistorySheet({
       setOpen(false);
     } catch (err) {
       toast.error(errorMessage(err));
+    }
+  }
+
+  function startRename(session: ChatSessionListItem) {
+    renameCommittedRef.current = false;
+    setRenamingId(session.sessionId);
+    setRenameValue(session.title ?? "");
+  }
+
+  function cancelRename() {
+    if (renameSubmittingRef.current) {
+      return;
+    }
+    setRenamingId(null);
+  }
+
+  async function commitRename() {
+    if (!renamingId || renameSubmittingRef.current) {
+      return;
+    }
+    const title = renameValue.trim();
+    if (!title) {
+      setRenamingId(null);
+      return;
+    }
+    renameCommittedRef.current = true;
+    renameSubmittingRef.current = true;
+    const sessionId = renamingId;
+    setRenamingId(null);
+    try {
+      await renameChatSession(sessionId, title);
+      await refetch();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      renameSubmittingRef.current = false;
     }
   }
 
@@ -139,6 +296,11 @@ export function ChatHistorySheet({
     }
   }
 
+  function handleStartNewChat() {
+    onStartNewChat();
+    setOpen(false);
+  }
+
   return (
     <>
       <Tooltip>
@@ -158,26 +320,54 @@ export function ChatHistorySheet({
         </TooltipContent>
       </Tooltip>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent
           showCloseButton
-          className="flex max-h-[min(42rem,88vh)] min-h-[min(24rem,70vh)] w-[calc(100%-1.5rem)] max-w-xl flex-col gap-0 overflow-hidden p-0"
+          className="flex max-h-[min(42rem,88vh)] min-h-[min(24rem,70vh)] w-[calc(100%-1.5rem)] max-w-[30rem] flex-col gap-0 overflow-hidden p-0 sm:max-w-[30rem]"
         >
-          <DialogHeader className="shrink-0 border-b border-border px-5 py-4 pr-12">
-            <DialogTitle>Chat history</DialogTitle>
-            <DialogDescription>
-              {isPending
-                ? "Loading your conversations…"
-                : sessionCount > 0
-                  ? `${sessionCount} saved conversation${sessionCount === 1 ? "" : "s"}`
-                  : "Resume a past conversation or start a new one."}
+          <DialogHeader className="flex-row items-center gap-2 px-4 pt-3.5 pr-12 pb-2.5">
+            <DialogTitle className="flex-1 text-sm font-semibold">
+              Chats
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              Your saved conversations, grouped by when they were last updated.
             </DialogDescription>
+            <span className="bg-secondary text-muted-foreground rounded-full px-1.5 py-0.5 text-xs tabular-nums">
+              {isPending ? "—" : sessionCount}
+            </span>
           </DialogHeader>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+          <div className="flex gap-2 px-3.5 pb-3">
+            <div className="relative flex-1">
+              <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+              <Input
+                ref={searchInputRef}
+                type="text"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search chats"
+                aria-label="Search chats"
+                className="h-8 pr-9 pl-8 text-sm"
+              />
+              <Kbd className="border-border bg-transparent pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 border text-[10px]">
+                /
+              </Kbd>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              className="h-8 gap-1.5 px-2.5 font-semibold"
+              onClick={handleStartNewChat}
+            >
+              <PlusIcon />
+              New
+            </Button>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto border-t px-1.5 py-1.5">
             {isPending ? <HistoryLoadingSkeleton /> : null}
             {isError ? (
-              <Alert variant="destructive" className="rounded-lg">
+              <Alert variant="destructive" className="m-1.5 rounded-lg">
                 <AlertTitle>Failed to load history</AlertTitle>
                 <AlertDescription>
                   Check your connection and try again.
@@ -185,10 +375,10 @@ export function ChatHistorySheet({
               </Alert>
             ) : null}
             {!isPending && !isError && sessionCount === 0 ? (
-              <Empty className="rounded-lg border border-dashed border-border">
+              <Empty className="m-1.5 rounded-lg border border-dashed border-border">
                 <EmptyHeader>
                   <EmptyMedia>
-                    <MessageSquareTextIcon className="text-muted-foreground size-10 stroke-1" />
+                    <MessageSquareTextIcon className="text-muted-foreground size-8 stroke-1" />
                   </EmptyMedia>
                   <EmptyTitle>No conversations yet</EmptyTitle>
                   <EmptyDescription>
@@ -198,84 +388,141 @@ export function ChatHistorySheet({
                 </EmptyHeader>
               </Empty>
             ) : null}
-            {!isPending && !isError && sessionCount > 0 ? (
-              <ul className="flex flex-col gap-2.5">
-                {data.sessions.map((session) => {
-                  const isActive = session.sessionId === activeSessionId;
-                  const label = session.title ?? session.preview;
-
-                  return (
-                    <li key={session.sessionId}>
-                      <div
-                        className={cn(
-                          "group relative flex items-stretch gap-2 rounded-lg border transition-colors",
-                          isActive
-                            ? "border-primary/50 bg-primary/8 shadow-sm"
-                            : "border-border bg-card hover:border-border/80 hover:bg-muted/35",
-                        )}
-                      >
-                        <button
-                          type="button"
-                          className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3.5 pr-12 text-left"
-                          onClick={() => void handleSelect(session.sessionId)}
-                        >
-                          <span
-                            className={cn(
-                              "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border",
-                              isActive
-                                ? "border-primary/30 bg-primary/10 text-primary"
-                                : "border-border bg-muted/50 text-muted-foreground",
-                            )}
-                          >
-                            <MessageSquareTextIcon className="size-4" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="line-clamp-2 text-sm leading-snug font-medium text-foreground">
-                              {label}
-                            </span>
-                            <span className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-                              <time dateTime={session.updatedAt}>
-                                {formatTimeAgo(session.updatedAt)}
-                              </time>
-                              {isActive ? (
-                                <Badge className="h-5 rounded-full px-2 text-[10px] font-semibold tracking-wide uppercase">
-                                  Current
-                                </Badge>
-                              ) : null}
-                            </span>
-                          </span>
-                        </button>
-                        <div className="absolute top-2 right-2 opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive size-8"
-                                aria-label={`Delete conversation: ${label}`}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  setPendingDelete({
-                                    sessionId: session.sessionId,
-                                    preview: label,
-                                  });
-                                }}
-                              >
-                                <Trash2Icon className="size-4" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent side="left" sideOffset={6}>
-                              Delete
-                            </TooltipContent>
-                          </Tooltip>
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+            {!isPending &&
+            !isError &&
+            sessionCount > 0 &&
+            groups.length === 0 ? (
+              <p className="text-muted-foreground px-2.5 py-8 text-center text-sm">
+                No chats match “{query.trim()}”.
+              </p>
             ) : null}
+            {!isPending && !isError && groups.length > 0
+              ? groups.map((group) => (
+                  <div key={group.label} role="group" aria-label={group.label}>
+                    <div className="text-muted-foreground px-2.5 pt-2.5 pb-1 text-[11px] font-medium tracking-wider uppercase">
+                      {group.label}
+                    </div>
+                    <ul className="flex flex-col gap-1">
+                      {group.sessions.map((session) => {
+                        const isActive = session.sessionId === activeSessionId;
+                        const isRenaming = renamingId === session.sessionId;
+                        const label = session.title ?? "Untitled chat";
+                        const untitled = session.title === null;
+
+                        return (
+                          <li key={session.sessionId}>
+                            <div
+                              className={cn(
+                                "group/row relative flex h-10 items-center gap-2 rounded-lg border px-3 transition-colors",
+                                isActive
+                                  ? "bg-accent hover:bg-accent border-transparent before:absolute before:inset-y-[9px] before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
+                                  : "bg-muted/40 hover:bg-secondary hover:border-border border-transparent",
+                              )}
+                            >
+                              <button
+                                type="button"
+                                className="absolute inset-0 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                aria-label={`Open chat: ${label}`}
+                                onClick={() =>
+                                  void handleSelect(session.sessionId)
+                                }
+                              />
+                              {isRenaming ? (
+                                <input
+                                  autoFocus
+                                  value={renameValue}
+                                  onChange={(event) =>
+                                    setRenameValue(event.target.value)
+                                  }
+                                  onFocus={(event) =>
+                                    event.currentTarget.select()
+                                  }
+                                  onKeyDown={(event) => {
+                                    if (event.key === "Enter") {
+                                      event.preventDefault();
+                                      void commitRename();
+                                    } else if (event.key === "Escape") {
+                                      event.preventDefault();
+                                      cancelRename();
+                                    }
+                                  }}
+                                  onBlur={() => {
+                                    if (!renameCommittedRef.current) {
+                                      cancelRename();
+                                    }
+                                  }}
+                                  aria-label="Chat title"
+                                  className="border-ring bg-background focus-visible:ring-ring/50 relative z-10 h-7 min-w-0 flex-1 rounded-md border px-2 text-sm outline-none focus-visible:ring-3"
+                                />
+                              ) : (
+                                <span
+                                  className={cn(
+                                    "pointer-events-none relative min-w-0 flex-1 truncate text-sm",
+                                    untitled && "text-muted-foreground italic",
+                                  )}
+                                >
+                                  {label}
+                                </span>
+                              )}
+                              {!isRenaming ? (
+                                <>
+                                  <time
+                                    dateTime={session.updatedAt}
+                                    className="text-muted-foreground pointer-events-none relative shrink-0 text-[11px] tabular-nums group-hover/row:hidden group-focus-within/row:hidden max-sm:hidden"
+                                  >
+                                    {formatShortAge(session.updatedAt)}
+                                  </time>
+                                  <div className="relative z-10 hidden shrink-0 items-center gap-0.5 group-focus-within/row:flex group-hover/row:flex max-sm:flex">
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="icon-xs"
+                                          className="text-muted-foreground hover:text-foreground"
+                                          aria-label={`Rename chat: ${label}`}
+                                          onClick={() => startRename(session)}
+                                        >
+                                          <PencilIcon />
+                                        </Button>
+                                      </TooltipTrigger>
+                                      <TooltipContent side="top" sideOffset={6}>
+                                        Rename
+                                      </TooltipContent>
+                                    </Tooltip>
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="icon-xs"
+                                          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                          aria-label={`Delete chat: ${label}`}
+                                          onClick={() =>
+                                            setPendingDelete({
+                                              sessionId: session.sessionId,
+                                              label,
+                                            })
+                                          }
+                                        >
+                                          <Trash2Icon />
+                                        </Button>
+                                      </TooltipTrigger>
+                                      <TooltipContent side="top" sideOffset={6}>
+                                        Delete
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  </div>
+                                </>
+                              ) : null}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))
+              : null}
           </div>
         </DialogContent>
       </Dialog>
@@ -295,7 +542,7 @@ export function ChatHistorySheet({
               {pendingDelete ? (
                 <>
                   <span className="text-foreground font-medium">
-                    {pendingDelete.preview}
+                    {pendingDelete.label}
                   </span>{" "}
                   will be permanently removed. This cannot be undone.
                 </>

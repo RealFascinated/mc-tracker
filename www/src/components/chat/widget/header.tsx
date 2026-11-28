@@ -68,6 +68,7 @@ export function TrackerChatHeader({
               activeSessionId={sessionId}
               onLoadSession={onLoadSession}
               onDeleteActiveSession={onDeleteActiveSession}
+              onStartNewChat={onStartNewChat}
             />
             <Tooltip>
               <TooltipTrigger asChild>

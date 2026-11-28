@@ -112,6 +112,13 @@ export function deleteChatSession(sessionId: string) {
   return apiFetch<void>(`/chat/sessions/${sessionId}`, { method: "DELETE" });
 }
 
+export function renameChatSession(sessionId: string, title: string) {
+  return apiFetch<void>(`/chat/sessions/${sessionId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ title }),
+  });
+}
+
 async function errorMessageFromResponse(response: Response): Promise<string> {
   const contentType = response.headers.get("content-type") ?? "";
   if (contentType.includes("text/event-stream")) {
