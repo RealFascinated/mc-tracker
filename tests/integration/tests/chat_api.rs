@@ -610,3 +610,107 @@ async fn session_tokens_persist_and_return_on_load() {
     .unwrap();
     assert_eq!(body2["tokensUsed"], 300);
 }
+
+fn rename_request(cookie: &str, session_id: Uuid, title: &str) -> Request<Body> {
+    Request::builder()
+        .method("PATCH")
+        .uri(format!("/chat/sessions/{session_id}"))
+        .header("content-type", "application/json")
+        .header("cookie", cookie)
+        .body(Body::from(
+            serde_json::json!({ "title": title }).to_string(),
+        ))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn rename_session_updates_title_in_list() {
+    let (_postgres, database_url) = start_postgres().await;
+    let pool = setup_pool(&database_url).await;
+    bootstrap_admin(&pool).await;
+    create_user(&pool, "alice", "pass", UserRole::User).await;
+    enable_chat(&pool).await;
+
+    let manager = manager_with_vm_url(&pool, "http://127.0.0.1:9").await;
+    let app = build_app_with_chat(pool, manager, "development", Arc::new(MockChatAgent)).await;
+    let alice = login_as(&app, "alice", "pass").await;
+    let session_id = Uuid::new_v4();
+    let response = post_chat(&app, Some(&alice), "hello", session_id).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let renamed = app
+        .clone()
+        .oneshot(rename_request(&alice, session_id, "  My chat  "))
+        .await
+        .unwrap();
+    assert_eq!(renamed.status(), StatusCode::NO_CONTENT);
+
+    let list = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/chat/sessions")
+                .header("cookie", &alice)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let list: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(list.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(list["sessions"][0]["title"].as_str().unwrap(), "My chat");
+}
+
+#[tokio::test]
+async fn rename_session_rejects_invalid_title() {
+    let (_postgres, database_url) = start_postgres().await;
+    let pool = setup_pool(&database_url).await;
+    bootstrap_admin(&pool).await;
+    create_user(&pool, "alice", "pass", UserRole::User).await;
+    enable_chat(&pool).await;
+
+    let manager = manager_with_vm_url(&pool, "http://127.0.0.1:9").await;
+    let app = build_app_with_chat(pool, manager, "development", Arc::new(MockChatAgent)).await;
+    let alice = login_as(&app, "alice", "pass").await;
+    let session_id = Uuid::new_v4();
+    let response = post_chat(&app, Some(&alice), "hello", session_id).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    for title in ["   ".to_string(), "x".repeat(61)] {
+        let response = app
+            .clone()
+            .oneshot(rename_request(&alice, session_id, &title))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    }
+}
+
+#[tokio::test]
+async fn rename_session_enforces_ownership() {
+    let (_postgres, database_url) = start_postgres().await;
+    let pool = setup_pool(&database_url).await;
+    bootstrap_admin(&pool).await;
+    create_user(&pool, "alice", "pass", UserRole::User).await;
+    create_user(&pool, "bob", "pass", UserRole::User).await;
+    enable_chat(&pool).await;
+
+    let manager = manager_with_vm_url(&pool, "http://127.0.0.1:9").await;
+    let app = build_app_with_chat(pool, manager, "development", Arc::new(MockChatAgent)).await;
+    let alice = login_as(&app, "alice", "pass").await;
+    let bob = login_as(&app, "bob", "pass").await;
+    let session_id = Uuid::new_v4();
+    let response = post_chat(&app, Some(&alice), "hello", session_id).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let response = app
+        .clone()
+        .oneshot(rename_request(&bob, session_id, "stolen"))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}

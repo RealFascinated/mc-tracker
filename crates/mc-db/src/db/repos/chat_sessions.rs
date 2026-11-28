@@ -349,6 +349,28 @@ pub async fn delete_session(pool: &DbPool, user_id: Uuid, session_id: Uuid) -> R
     Ok(())
 }
 
+pub async fn rename_session(
+    pool: &DbPool,
+    user_id: Uuid,
+    session_id: Uuid,
+    title: &str,
+) -> Result<(), DbError> {
+    let mut conn = get_conn(pool).await?;
+    let updated = diesel::update(
+        chat_sessions::table
+            .filter(chat_sessions::id.eq(session_id))
+            .filter(chat_sessions::user_id.eq(user_id)),
+    )
+    .set(chat_sessions::title.eq(Some(title)))
+    .execute(&mut conn)
+    .await
+    .map_err(db_err)?;
+    if updated == 0 {
+        return Err(DbError::NotFound("session".into()));
+    }
+    Ok(())
+}
+
 pub async fn session_owned_by(
     pool: &DbPool,
     user_id: Uuid,

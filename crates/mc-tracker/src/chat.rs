@@ -16,6 +16,7 @@ use futures::stream::{self, StreamExt};
 use mc_api_types::{
     ApiError, ApiErrorCode, ChatRequest, ChatSessionDetailResponse, ChatSessionListItem,
     ChatSessionListResponse, ChatSessionTurn, ChatSessionWorkPart, ChatStreamEvent,
+    RenameChatSessionRequest,
 };
 use mc_chat::{
     AgentChatRequest, ChatError, ChatMessage, FollowUpRequest, MessageRole, SummaryStore,
@@ -35,6 +36,9 @@ use crate::chat_config::{agent_config, chat_enabled_for};
 use crate::chat_quota::{calendar_week_start_utc, WEEKLY_MESSAGE_LIMIT};
 
 /// Sliding window a caller's chat requests are counted in.
+/// Longest accepted session title, matching the auto-generated title cap.
+use mc_chat::types::MAX_TITLE_CHARS;
+
 const RATE_LIMIT_WINDOW: Duration = Duration::from_secs(60);
 
 pub fn router() -> Router<AppState> {
@@ -43,7 +47,9 @@ pub fn router() -> Router<AppState> {
         .route("/chat/sessions", get(list_sessions))
         .route(
             "/chat/sessions/{session_id}",
-            get(get_session).delete(delete_session),
+            get(get_session)
+                .delete(delete_session)
+                .patch(rename_session),
         )
 }
 
@@ -544,6 +550,37 @@ async fn delete_session(
             Json(ApiError::new(
                 ApiErrorCode::InternalError,
                 "failed to delete session",
+            )),
+        )
+            .into_response(),
+    }
+}
+
+async fn rename_session(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(session_id): Path<Uuid>,
+    Json(body): Json<RenameChatSessionRequest>,
+) -> Response {
+    let title = body.title.trim();
+    if title.is_empty() || title.chars().count() > MAX_TITLE_CHARS {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(ApiError::new(
+                ApiErrorCode::BadRequest,
+                "title must be 1-60 characters",
+            )),
+        )
+            .into_response();
+    }
+    match chat_sessions::rename_session(&state.pool, user.id, session_id, title).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(mc_db::DbError::NotFound(_)) => session_not_found(),
+        Err(_) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ApiError::new(
+                ApiErrorCode::InternalError,
+                "failed to rename session",
             )),
         )
             .into_response(),

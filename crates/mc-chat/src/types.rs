@@ -51,3 +51,6 @@ pub trait ChatAgent: Send + Sync {
         cancel: CancellationToken,
     ) -> std::pin::Pin<Box<dyn futures::Stream<Item = Result<ChatStreamEvent, ChatError>> + Send>>;
 }
+
+/// Maximum length, in characters, of a chat session title.
+pub const MAX_TITLE_CHARS: usize = 60;

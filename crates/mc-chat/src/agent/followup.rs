@@ -7,10 +7,9 @@ use crate::config::AgentConfig;
 use crate::error::ChatError;
 use crate::llm::types::{ChatCompletionRequest, ChatMessage, LlmRequestOptions, MessageRole};
 use crate::traits::LlmClient;
-use crate::types::{FollowUp, FollowUpRequest};
+use crate::types::{FollowUp, FollowUpRequest, MAX_TITLE_CHARS};
 
 const MAX_SUGGESTIONS: usize = 3;
-const MAX_TITLE_CHARS: usize = 60;
 const MAX_SUGGESTION_CHARS: usize = 120;
 const MAX_MESSAGE_CHARS: usize = 2000;
 const MAX_OUTPUT_TOKENS: u32 = 400;

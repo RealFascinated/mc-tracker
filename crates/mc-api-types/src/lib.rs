@@ -6,7 +6,7 @@ pub use request::asns::{AsnDetailQuery, AsnTimeseriesQuery, AsnsListQuery, AsnsL
 pub use request::auth::{
     ChangePasswordRequest, DeleteAccountRequest, LoginRequest, SignupRequest, UpdateProfileRequest,
 };
-pub use request::chat::{ChatContextServer, ChatRequest};
+pub use request::chat::{ChatContextServer, ChatRequest, RenameChatSessionRequest};
 pub use request::insights::ServersCompareQuery;
 pub use request::pinned_servers::{PinServerRequest, ReorderPinnedServersRequest};
 pub use request::server_suggestions::{

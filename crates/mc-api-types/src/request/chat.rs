@@ -9,6 +9,11 @@ pub struct ChatContextServer {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+pub struct RenameChatSessionRequest {
+    pub title: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatRequest {
     pub message: String,
