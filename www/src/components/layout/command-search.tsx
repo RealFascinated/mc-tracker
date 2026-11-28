@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Search } from "lucide-react";
+import { CircleUser, Network, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import {
@@ -11,7 +11,9 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  CommandSeparator,
 } from "@/components/ui/command";
+import { ServerFavicon } from "@/components/dashboard/server/favicon";
 import { Kbd } from "@/components/ui/kbd";
 import { useMetricTimeWindowLinkSearch } from "@/hooks/metrics/use-metric-time-window-link-search";
 import { asnDetailSearch, asnDisplayName } from "@/lib/api/asns";
@@ -47,13 +49,12 @@ export function CommandSearch() {
 
   const pages = [
     ...PLATFORM_NAV.map((item) => ({ ...item, search: timeWindowSearch })),
-    ...(user ? [{ to: "/account", label: "Account" }] : []),
-    ...(user && canManageServers(user.flags)
-      ? ADMIN_NAV.filter(
-          (item) => user.role === "admin" || !item.adminOnly,
-        ).map((item) => ({ to: item.to, label: `Admin / ${item.label}` }))
-      : []),
+    ...(user ? [{ to: "/account", label: "Account", icon: CircleUser }] : []),
   ];
+  const adminPages =
+    user && canManageServers(user.flags)
+      ? ADMIN_NAV.filter((item) => user.role === "admin" || !item.adminOnly)
+      : [];
 
   function go(action: () => Promise<void>) {
     setOpen(false);
@@ -85,70 +86,109 @@ export function CommandSearch() {
           <CommandList>
             <CommandEmpty>No results found.</CommandEmpty>
             <CommandGroup heading="Pages">
-              {pages.map((page) => (
-                <CommandItem
-                  key={page.to}
-                  value={`page ${page.label}`}
-                  onSelect={() =>
-                    go(() =>
-                      navigate({
-                        to: page.to,
-                        search: "search" in page ? page.search : undefined,
-                      }),
-                    )
-                  }
-                >
-                  {page.label}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-            {serversData && serversData.servers.length > 0 ? (
-              <CommandGroup heading="Servers">
-                {serversData.servers.map((server) => (
+              {pages.map((page) => {
+                const Icon = page.icon;
+                return (
                   <CommandItem
-                    key={server.id}
-                    value={`server ${server.name} ${formatServerHost(server.host, server.port)} ${server.id}`}
+                    key={page.to}
+                    value={`page ${page.label}`}
                     onSelect={() =>
                       go(() =>
                         navigate({
-                          to: "/servers/$serverId",
-                          params: { serverId: server.id },
-                          search: timeWindowSearch,
+                          to: page.to,
+                          search: "search" in page ? page.search : undefined,
                         }),
                       )
                     }
                   >
-                    <span className="truncate">{server.name}</span>
-                    <span className="ml-auto truncate text-xs text-muted-foreground">
-                      {formatServerHost(server.host, server.port)}
-                    </span>
+                    <Icon className="text-muted-foreground" />
+                    {page.label}
                   </CommandItem>
-                ))}
-              </CommandGroup>
+                );
+              })}
+            </CommandGroup>
+            {adminPages.length > 0 ? (
+              <>
+                <CommandSeparator />
+                <CommandGroup heading="Admin">
+                  {adminPages.map((page) => {
+                    const Icon = page.icon;
+                    return (
+                      <CommandItem
+                        key={page.to}
+                        value={`admin ${page.label}`}
+                        onSelect={() => go(() => navigate({ to: page.to }))}
+                      >
+                        <Icon className="text-muted-foreground" />
+                        {page.label}
+                      </CommandItem>
+                    );
+                  })}
+                </CommandGroup>
+              </>
+            ) : null}
+            {serversData && serversData.servers.length > 0 ? (
+              <>
+                <CommandSeparator />
+                <CommandGroup heading="Servers">
+                  {serversData.servers.map((server) => (
+                    <CommandItem
+                      key={server.id}
+                      value={`server ${server.name} ${formatServerHost(server.host, server.port)} ${server.id}`}
+                      onSelect={() =>
+                        go(() =>
+                          navigate({
+                            to: "/servers/$serverId",
+                            params: { serverId: server.id },
+                            search: timeWindowSearch,
+                          }),
+                        )
+                      }
+                    >
+                      <ServerFavicon
+                        name={server.name}
+                        favicon={server.favicon}
+                        className="size-5! rounded-sm"
+                      />
+                      <span className="truncate">{server.name}</span>
+                      <span className="ml-auto truncate text-xs text-muted-foreground">
+                        {formatServerHost(server.host, server.port)}
+                      </span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              </>
             ) : null}
             {asnsData && asnsData.asns.length > 0 ? (
-              <CommandGroup heading="Networks">
-                {asnsData.asns.map((asn) => (
-                  <CommandItem
-                    key={`${asn.asn}-${asn.asnOrg}`}
-                    value={`network ${asn.asn} ${asn.asnOrg}`}
-                    onSelect={() =>
-                      go(() =>
-                        navigate({
-                          to: "/asns/$asn",
-                          params: { asn: asn.asn },
-                          search: asnDetailSearch(asn.asnOrg, timeWindowSearch),
-                        }),
-                      )
-                    }
-                  >
-                    <span className="truncate">{asnDisplayName(asn)}</span>
-                    <span className="ml-auto text-xs text-muted-foreground">
-                      {asn.asn}
-                    </span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
+              <>
+                <CommandSeparator />
+                <CommandGroup heading="Networks">
+                  {asnsData.asns.map((asn) => (
+                    <CommandItem
+                      key={`${asn.asn}-${asn.asnOrg}`}
+                      value={`network ${asn.asn} ${asn.asnOrg}`}
+                      onSelect={() =>
+                        go(() =>
+                          navigate({
+                            to: "/asns/$asn",
+                            params: { asn: asn.asn },
+                            search: asnDetailSearch(
+                              asn.asnOrg,
+                              timeWindowSearch,
+                            ),
+                          }),
+                        )
+                      }
+                    >
+                      <Network className="text-muted-foreground" />
+                      <span className="truncate">{asnDisplayName(asn)}</span>
+                      <span className="ml-auto text-xs text-muted-foreground">
+                        {asn.asn}
+                      </span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              </>
             ) : null}
           </CommandList>
         </Command>
