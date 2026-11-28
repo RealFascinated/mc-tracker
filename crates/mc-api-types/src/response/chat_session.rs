@@ -7,6 +7,7 @@ use uuid::Uuid;
 pub struct ChatSessionListItem {
     pub session_id: Uuid,
     pub updated_at: DateTime<Utc>,
+    pub title: Option<String>,
     pub preview: String,
     pub turn_count: i64,
 }
@@ -31,6 +32,7 @@ pub struct ChatSessionTurn {
 #[serde(rename_all = "camelCase")]
 pub struct ChatSessionDetailResponse {
     pub session_id: Uuid,
+    pub title: Option<String>,
     pub turns: Vec<ChatSessionTurn>,
     pub tokens_used: u64,
     pub last_prompt_tokens: u32,

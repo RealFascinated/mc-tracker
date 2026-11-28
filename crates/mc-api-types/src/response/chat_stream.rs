@@ -52,6 +52,12 @@ pub enum ChatStreamEvent {
         #[serde(skip_serializing_if = "Option::is_none", rename = "quotaUsed")]
         quota_used: Option<u32>,
     },
+    Title {
+        title: String,
+    },
+    Suggestions {
+        suggestions: Vec<String>,
+    },
     Error {
         message: String,
     },

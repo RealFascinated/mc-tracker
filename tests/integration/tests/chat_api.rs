@@ -1,3 +1,4 @@
+use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -6,7 +7,7 @@ use axum::http::{Request, StatusCode};
 use axum::response::Response;
 use futures::Stream;
 use mc_api_types::{ChatStreamEvent, ChatTokenUsage};
-use mc_chat::{AgentChatRequest, AgentConfig, ChatAgent, ChatError};
+use mc_chat::{AgentChatRequest, AgentConfig, ChatAgent, ChatError, FollowUp, FollowUpRequest};
 use mc_db::UserRole;
 use tokio_util::sync::CancellationToken;
 use tower::ServiceExt;
@@ -20,6 +21,14 @@ use mc_test_support::{
 struct MockChatAgent;
 
 impl ChatAgent for MockChatAgent {
+    fn follow_up<'a>(
+        &'a self,
+        _request: FollowUpRequest,
+        _config: &'a AgentConfig,
+    ) -> Pin<Box<dyn Future<Output = FollowUp> + Send + 'a>> {
+        Box::pin(async { FollowUp::default() })
+    }
+
     fn chat_stream(
         &self,
         _request: AgentChatRequest,
@@ -48,6 +57,14 @@ impl ChatAgent for MockChatAgent {
 struct ErrorChatAgent;
 
 impl ChatAgent for ErrorChatAgent {
+    fn follow_up<'a>(
+        &'a self,
+        _request: FollowUpRequest,
+        _config: &'a AgentConfig,
+    ) -> Pin<Box<dyn Future<Output = FollowUp> + Send + 'a>> {
+        Box::pin(async { FollowUp::default() })
+    }
+
     fn chat_stream(
         &self,
         _request: AgentChatRequest,
@@ -63,6 +80,14 @@ impl ChatAgent for ErrorChatAgent {
 struct UsageTrackingChatAgent;
 
 impl ChatAgent for UsageTrackingChatAgent {
+    fn follow_up<'a>(
+        &'a self,
+        _request: FollowUpRequest,
+        _config: &'a AgentConfig,
+    ) -> Pin<Box<dyn Future<Output = FollowUp> + Send + 'a>> {
+        Box::pin(async { FollowUp::default() })
+    }
+
     fn chat_stream(
         &self,
         request: AgentChatRequest,

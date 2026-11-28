@@ -21,7 +21,30 @@ pub struct AgentChatRequest {
     pub last_turn_prompt_tokens: Option<u32>,
 }
 
+/// Input for the post-turn follow-up call.
+#[derive(Debug, Clone)]
+pub struct FollowUpRequest {
+    pub user_message: String,
+    pub assistant_message: String,
+    /// Ask for a session title (the session has none yet).
+    pub want_title: bool,
+}
+
+/// Generated follow-ups; empty when generation failed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FollowUp {
+    pub title: Option<String>,
+    pub suggestions: Vec<String>,
+}
+
 pub trait ChatAgent: Send + Sync {
+    /// Never fails: any error is logged and yields an empty `FollowUp`.
+    fn follow_up<'a>(
+        &'a self,
+        request: FollowUpRequest,
+        config: &'a AgentConfig,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = FollowUp> + Send + 'a>>;
+
     fn chat_stream(
         &self,
         request: AgentChatRequest,

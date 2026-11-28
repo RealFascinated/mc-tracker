@@ -17,7 +17,9 @@ use mc_api_types::{
     ApiError, ApiErrorCode, ChatRequest, ChatSessionDetailResponse, ChatSessionListItem,
     ChatSessionListResponse, ChatSessionTurn, ChatStreamEvent,
 };
-use mc_chat::{AgentChatRequest, ChatError, ChatMessage, MessageRole, SummaryStore};
+use mc_chat::{
+    AgentChatRequest, ChatError, ChatMessage, FollowUpRequest, MessageRole, SummaryStore,
+};
 use mc_db::db::repos::chat_messages;
 use mc_db::db::repos::chat_sessions;
 use mc_db::model::chat_quota_exempt;
@@ -203,7 +205,12 @@ async fn post_chat(
         },
     };
 
+    let needs_title = chat_sessions::get_title(&state.pool, body.session_id)
+        .await
+        .map(|title| title.is_none())
+        .unwrap_or(false);
     let user_message = request.message.clone();
+    let follow_up_config = config.clone();
     let session_id = body.session_id;
     let pool = state.pool.clone();
     let user_id = user.id;
@@ -301,8 +308,46 @@ async fn post_chat(
                             );
                         }
                     }
-                    let _ = tx.send(Ok(done)).await;
+                    if tx.send(Ok(done)).await.is_err() || assistant_content.trim().is_empty() {
+                        break;
+                    }
+                    let follow_up = agent
+                        .follow_up(
+                            FollowUpRequest {
+                                user_message: user_message.clone(),
+                                assistant_message: assistant_content.clone(),
+                                want_title: needs_title,
+                            },
+                            &follow_up_config,
+                        )
+                        .await;
+                    if let Some(title) = follow_up.title {
+                        match chat_sessions::set_title(&pool, session_id, &title).await {
+                            Ok(()) => {
+                                if tx.send(Ok(ChatStreamEvent::Title { title })).await.is_err() {
+                                    break;
+                                }
+                            }
+                            Err(err) => {
+                                tracing::error!(error = %err, "failed to persist chat title");
+                            }
+                        }
+                    }
+                    if !follow_up.suggestions.is_empty() {
+                        let _ = tx
+                            .send(Ok(ChatStreamEvent::Suggestions {
+                                suggestions: follow_up.suggestions,
+                            }))
+                            .await;
+                    }
                     break;
+                }
+                Ok(
+                    event @ (ChatStreamEvent::Title { .. } | ChatStreamEvent::Suggestions { .. }),
+                ) => {
+                    if tx.send(Ok(event)).await.is_err() {
+                        break;
+                    }
                 }
                 Ok(event @ ChatStreamEvent::Error { .. }) => {
                     let _ = tx.send(Ok(event)).await;
@@ -399,6 +444,7 @@ async fn list_sessions(State(state): State<AppState>, user: AuthUser) -> Respons
                     .map(|s| ChatSessionListItem {
                         session_id: s.id,
                         updated_at: s.updated_at,
+                        title: s.title,
                         preview: s.preview,
                         turn_count: s.turn_count,
                     })
@@ -437,10 +483,14 @@ async fn get_session(
                     tokens_used: 0,
                     last_prompt_tokens: 0,
                 });
+            let title = chat_sessions::get_title(&state.pool, session_id)
+                .await
+                .unwrap_or(None);
             (
                 StatusCode::OK,
                 Json(ChatSessionDetailResponse {
                     session_id,
+                    title,
                     turns: turns.into_iter().map(turn_to_dto).collect(),
                     tokens_used: usage.tokens_used,
                     last_prompt_tokens: usage.last_prompt_tokens,

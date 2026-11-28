@@ -1,9 +1,11 @@
 mod compaction;
 mod context;
+mod followup;
 mod runner;
 mod stream;
 mod tools_exec;
 
+use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -17,7 +19,7 @@ use crate::config::AgentConfig;
 use crate::error::ChatError;
 use crate::tools::ToolRegistry;
 use crate::traits::{ChatToolDeps, LlmClient};
-use crate::types::{AgentChatRequest, ChatAgent};
+use crate::types::{AgentChatRequest, ChatAgent, FollowUp, FollowUpRequest};
 
 pub struct AgentLoop {
     llm: Arc<dyn LlmClient>,
@@ -32,6 +34,14 @@ impl AgentLoop {
 }
 
 impl ChatAgent for AgentLoop {
+    fn follow_up<'a>(
+        &'a self,
+        request: FollowUpRequest,
+        config: &'a AgentConfig,
+    ) -> Pin<Box<dyn Future<Output = FollowUp> + Send + 'a>> {
+        Box::pin(async move { followup::generate(self.llm.as_ref(), config, request).await })
+    }
+
     fn chat_stream(
         &self,
         request: AgentChatRequest,

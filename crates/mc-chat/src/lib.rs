@@ -14,4 +14,4 @@ pub use llm::OpenAiLlmClient;
 pub use llm::{ChatMessage, MessageRole};
 pub use tools::ToolRegistry;
 pub use traits::{ChatToolDeps, LlmClient, SummaryStore, TrackerRead};
-pub use types::{AgentChatRequest, ChatAgent};
+pub use types::{AgentChatRequest, ChatAgent, FollowUp, FollowUpRequest};

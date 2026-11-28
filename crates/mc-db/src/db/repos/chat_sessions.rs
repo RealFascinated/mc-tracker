@@ -1,6 +1,6 @@
 use chrono::Utc;
 use diesel::prelude::*;
-use diesel::sql_types::{BigInt, Integer, Text, Timestamptz, Uuid as SqlUuid};
+use diesel::sql_types::{BigInt, Integer, Nullable, Text, Timestamptz, Uuid as SqlUuid};
 use diesel_async::AsyncConnection;
 use diesel_async::RunQueryDsl;
 use uuid::Uuid;
@@ -73,6 +73,26 @@ pub async fn set_summary(
             chat_sessions::summary.eq(Some(summary)),
             chat_sessions::summary_through_seq.eq(through_seq),
         ))
+        .execute(&mut conn)
+        .await
+        .map_err(db_err)?;
+    Ok(())
+}
+
+pub async fn get_title(pool: &DbPool, session_id: Uuid) -> Result<Option<String>, DbError> {
+    let mut conn = get_conn(pool).await?;
+    chat_sessions::table
+        .filter(chat_sessions::id.eq(session_id))
+        .select(chat_sessions::title)
+        .first(&mut conn)
+        .await
+        .map_err(db_err)
+}
+
+pub async fn set_title(pool: &DbPool, session_id: Uuid, title: &str) -> Result<(), DbError> {
+    let mut conn = get_conn(pool).await?;
+    diesel::update(chat_sessions::table.filter(chat_sessions::id.eq(session_id)))
+        .set(chat_sessions::title.eq(Some(title)))
         .execute(&mut conn)
         .await
         .map_err(db_err)?;
@@ -256,6 +276,8 @@ pub async fn list_sessions_for_user(
         id: Uuid,
         #[diesel(sql_type = Timestamptz)]
         updated_at: chrono::DateTime<Utc>,
+        #[diesel(sql_type = Nullable<Text>)]
+        title: Option<String>,
         #[diesel(sql_type = Text)]
         preview: String,
         #[diesel(sql_type = BigInt)]
@@ -267,6 +289,7 @@ pub async fn list_sessions_for_user(
         SELECT
             s.id,
             s.updated_at,
+            s.title,
             COALESCE(
                 LEFT(
                     (SELECT t.content FROM chat_turns t
@@ -296,6 +319,7 @@ pub async fn list_sessions_for_user(
         .map(|row| ChatSessionSummary {
             id: row.id,
             updated_at: row.updated_at,
+            title: row.title,
             preview: row.preview,
             turn_count: row.turn_count,
         })

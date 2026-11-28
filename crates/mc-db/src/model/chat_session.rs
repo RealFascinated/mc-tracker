@@ -24,6 +24,7 @@ pub struct ChatTurnRow {
 pub struct ChatSessionSummary {
     pub id: Uuid,
     pub updated_at: DateTime<Utc>,
+    pub title: Option<String>,
     pub preview: String,
     pub turn_count: i64,
 }

@@ -62,6 +62,7 @@ diesel::table! {
         last_prompt_tokens -> Integer,
         summary -> Nullable<Text>,
         summary_through_seq -> Integer,
+        title -> Nullable<Text>,
     }
 }
 
