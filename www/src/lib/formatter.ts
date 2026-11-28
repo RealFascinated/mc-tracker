@@ -405,3 +405,12 @@ export function peakTimestampTooltip(
 
   return `Peak on ${formatted}`;
 }
+
+const compactNumberFormatter = new Intl.NumberFormat(undefined, {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+export function formatCompactNumber(value: number): string {
+  return compactNumberFormatter.format(value);
+}
