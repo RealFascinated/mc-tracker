@@ -28,7 +28,7 @@ export function ScrollToTopButton() {
       variant="outline"
       size="icon-lg"
       className={cn(
-        "fixed right-4 bottom-[calc(1rem+3rem+0.5rem)] z-50 size-12 rounded-full border-border bg-card text-foreground shadow-lg ring-2 ring-background transition-[opacity,transform] hover:bg-muted dark:border-border dark:bg-card dark:hover:bg-muted",
+        "fixed right-6 bottom-[calc(1.5rem+3rem+0.75rem)] z-50 size-12 rounded-full border-border bg-card text-foreground shadow-lg ring-2 ring-background transition-[opacity,transform] hover:bg-muted dark:border-border dark:bg-card dark:hover:bg-muted",
         !visible && "pointer-events-none scale-0 opacity-0",
       )}
       aria-label="Scroll to top"
