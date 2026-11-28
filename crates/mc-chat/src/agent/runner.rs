@@ -156,6 +156,7 @@ pub async fn run_unified_agent(
                 finish_reason,
                 &config,
                 session_id.as_deref(),
+                started.elapsed(),
             )
             .await;
         }
@@ -362,6 +363,7 @@ async fn emit_done(
     finish_reason: Option<FinishReason>,
     config: &AgentConfig,
     session_id: Option<&str>,
+    elapsed: Duration,
 ) -> Result<(), ChatError> {
     if !content_already_streamed {
         let _ = tx
@@ -383,6 +385,7 @@ async fn emit_done(
             truncated,
             finish_reason: finish_reason.map(|r| r.as_str().to_string()),
             quota_used: None,
+            duration_ms: elapsed.as_millis() as u64,
         }))
         .await;
 

@@ -151,7 +151,7 @@ export function useChatSession() {
       setSessionTitle(title ?? null);
       setSuggestions([]);
       setMessages(
-        turns.map((turn, index) => {
+        turns.map((turn) => {
           if (turn.role === "user") {
             return {
               id: crypto.randomUUID(),
@@ -159,19 +159,13 @@ export function useChatSession() {
               content: turn.content,
             };
           }
-          const parts = turnsToAssistantParts(turn.content, turn.toolNames);
-          const previous = index > 0 ? turns[index - 1] : undefined;
-          const elapsed =
-            previous?.role === "user"
-              ? Date.parse(turn.createdAt) - Date.parse(previous.createdAt)
-              : Number.NaN;
+          const parts = turnsToAssistantParts(turn.content, turn.parts);
           return {
             id: crypto.randomUUID(),
             role: turn.role,
             content: turn.content,
             parts: parts.length > 0 ? parts : undefined,
-            durationMs:
-              Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : undefined,
+            durationMs: turn.durationMs,
           };
         }),
       );
@@ -333,7 +327,7 @@ export function useChatSession() {
                       id: crypto.randomUUID(),
                       parts,
                       content: assistantTextFromParts(parts),
-                      durationMs: elapsedSince(message),
+                      durationMs: event.durationMs,
                     };
                   }),
                 );

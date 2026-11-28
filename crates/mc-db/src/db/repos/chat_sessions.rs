@@ -8,7 +8,7 @@ use uuid::Uuid;
 use crate::db::schema::{chat_sessions, chat_turns};
 use crate::db::DbPool;
 use crate::error::DbError;
-use crate::model::chat_session::{ChatSessionSummary, ChatTurnRow};
+use crate::model::chat_session::{ChatSessionSummary, ChatTurnRow, ChatWorkPart};
 
 use super::{db_err, get_conn};
 
@@ -166,8 +166,9 @@ pub async fn list_turns(pool: &DbPool, session_id: Uuid) -> Result<Vec<ChatTurnR
         seq: i32,
         role: String,
         content: String,
-        tool_names: Vec<String>,
         created_at: chrono::DateTime<Utc>,
+        parts: serde_json::Value,
+        duration_ms: Option<i64>,
     }
 
     let mut conn = get_conn(pool).await?;
@@ -179,18 +180,21 @@ pub async fn list_turns(pool: &DbPool, session_id: Uuid) -> Result<Vec<ChatTurnR
         .await
         .map_err(db_err)?;
 
-    Ok(rows
-        .into_iter()
-        .map(|row| ChatTurnRow {
-            id: row.id,
-            session_id: row.session_id,
-            seq: row.seq,
-            role: row.role,
-            content: row.content,
-            tool_names: row.tool_names,
-            created_at: row.created_at,
+    rows.into_iter()
+        .map(|row| {
+            Ok(ChatTurnRow {
+                id: row.id,
+                session_id: row.session_id,
+                seq: row.seq,
+                role: row.role,
+                content: row.content,
+                parts: serde_json::from_value(row.parts)
+                    .map_err(|err| DbError::database(format!("invalid chat turn parts: {err}")))?,
+                duration_ms: row.duration_ms.map(|ms| ms as u64),
+                created_at: row.created_at,
+            })
         })
-        .collect())
+        .collect()
 }
 
 pub async fn append_turn_pair(
@@ -199,8 +203,11 @@ pub async fn append_turn_pair(
     session_id: Uuid,
     user_content: &str,
     assistant_content: &str,
-    tool_names: &[String],
+    parts: &[ChatWorkPart],
+    duration_ms: u64,
 ) -> Result<(), DbError> {
+    let parts = serde_json::to_value(parts)
+        .map_err(|err| DbError::database(format!("invalid chat turn parts: {err}")))?;
     let mut conn = get_conn(pool).await?;
     conn.transaction::<(), DbError, _>(async |conn| {
         let owner: Uuid = chat_sessions::table
@@ -231,7 +238,6 @@ pub async fn append_turn_pair(
                 chat_turns::seq.eq(user_seq),
                 chat_turns::role.eq("user"),
                 chat_turns::content.eq(user_content),
-                chat_turns::tool_names.eq::<Vec<String>>(vec![]),
                 chat_turns::created_at.eq(now),
             ))
             .execute(conn)
@@ -245,7 +251,8 @@ pub async fn append_turn_pair(
                 chat_turns::seq.eq(assistant_seq),
                 chat_turns::role.eq("assistant"),
                 chat_turns::content.eq(assistant_content),
-                chat_turns::tool_names.eq(tool_names.to_vec()),
+                chat_turns::parts.eq(parts),
+                chat_turns::duration_ms.eq(Some(duration_ms as i64)),
                 chat_turns::created_at.eq(now),
             ))
             .execute(conn)

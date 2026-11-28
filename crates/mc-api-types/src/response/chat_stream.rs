@@ -64,6 +64,9 @@ pub enum ChatStreamEvent {
         finish_reason: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none", rename = "quotaUsed")]
         quota_used: Option<u32>,
+        /// Wall-clock time from request start to the final answer.
+        #[serde(rename = "durationMs")]
+        duration_ms: u64,
     },
     Title {
         title: String,

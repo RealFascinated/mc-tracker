@@ -70,7 +70,7 @@ export function ChatWorkGroup({
         <Collapsible
           open={open}
           onOpenChange={setManualOpen}
-          className="max-w-[88%] min-w-0"
+          className="w-full max-w-[88%] min-w-0"
         >
           <CollapsibleTrigger
             className={cn(

@@ -50,6 +50,7 @@ export type ChatStreamEvent =
       truncated?: boolean;
       finishReason?: string;
       quotaUsed?: number;
+      durationMs: number;
     }
   | { type: "title"; title: string }
   | { type: "suggestions"; suggestions: string[] }
@@ -67,10 +68,16 @@ export type ChatSessionListResponse = {
   sessions: ChatSessionListItem[];
 };
 
+export type ChatSessionWorkPart =
+  { kind: "reasoning"; content: string } | { kind: "tool"; name: string };
+
 export type ChatSessionTurn = {
   role: "user" | "assistant";
   content: string;
-  toolNames?: string[];
+  /** Ordered reasoning and tool steps taken before the answer. */
+  parts?: ChatSessionWorkPart[];
+  /** Server-measured time the assistant turn took, in ms. */
+  durationMs?: number;
   createdAt: string;
 };
 

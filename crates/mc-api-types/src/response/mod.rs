@@ -24,6 +24,7 @@ pub use self::asns::{
 pub use self::auth::{ChatQuota, LoginResponse, MeResponse};
 pub use self::chat_session::{
     ChatSessionDetailResponse, ChatSessionListItem, ChatSessionListResponse, ChatSessionTurn,
+    ChatSessionWorkPart,
 };
 pub use self::chat_stream::{
     ChatStreamEvent, ChatTokenBreakdown, ChatTokenUsage, ChatToolCallRecord,

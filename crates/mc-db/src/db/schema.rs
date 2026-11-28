@@ -98,8 +98,9 @@ diesel::table! {
         seq -> Integer,
         role -> Text,
         content -> Text,
-        tool_names -> Array<Text>,
         created_at -> Timestamptz,
+        parts -> Jsonb,
+        duration_ms -> Nullable<BigInt>,
     }
 }
 

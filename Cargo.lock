@@ -754,6 +754,7 @@ dependencies = [
  "downcast-rs",
  "itoa",
  "pq-sys",
+ "serde_json",
  "uuid",
 ]
 
@@ -1830,6 +1831,7 @@ dependencies = [
  "mc-test-support",
  "rand 0.8.6",
  "serde",
+ "serde_json",
  "thiserror",
  "tokio",
  "uuid",

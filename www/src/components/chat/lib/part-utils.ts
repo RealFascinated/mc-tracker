@@ -1,3 +1,4 @@
+import type { ChatSessionWorkPart } from "@/lib/api/chat";
 import type {
   ChatMessage,
   ChatPart,
@@ -141,17 +142,22 @@ export function assistantHasVisibleContent(message: ChatMessage): boolean {
 
 export function turnsToAssistantParts(
   content: string,
-  toolNames?: string[],
+  workParts?: ChatSessionWorkPart[],
 ): ChatPart[] {
-  const parts: ChatPart[] = [];
-  for (const name of toolNames ?? []) {
-    parts.push({
-      id: crypto.randomUUID(),
-      kind: "tool",
-      name,
-      status: "done",
-    });
-  }
+  const parts: ChatPart[] = (workParts ?? []).map((part) =>
+    part.kind === "reasoning"
+      ? {
+          id: crypto.randomUUID(),
+          kind: "reasoning",
+          content: part.content,
+        }
+      : {
+          id: crypto.randomUUID(),
+          kind: "tool",
+          name: part.name,
+          status: "done",
+        },
+  );
   if (content.trim().length > 0) {
     parts.push({
       id: crypto.randomUUID(),

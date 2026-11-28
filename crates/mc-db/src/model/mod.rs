@@ -4,7 +4,7 @@ pub mod pinned_server;
 pub mod server_suggestion;
 pub mod user_flags;
 
-pub use chat_session::{ChatSessionSummary, ChatTurnRow};
+pub use chat_session::{ChatSessionSummary, ChatTurnRow, ChatWorkPart};
 pub use monitored_server_event::{MonitoredServerEvent, MonitoredServerEventType};
 pub use pinned_server::PinnedServer;
 pub use server_suggestion::{ServerSuggestion, ServerSuggestionStatus};

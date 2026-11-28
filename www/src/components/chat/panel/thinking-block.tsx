@@ -39,7 +39,7 @@ export function ChatThinkingBlock({
       <Collapsible
         open={expanded}
         onOpenChange={setManualExpanded}
-        className="max-w-[88%] min-w-0"
+        className="w-full min-w-0"
       >
         <CollapsibleTrigger className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs">
           {expanded ? (

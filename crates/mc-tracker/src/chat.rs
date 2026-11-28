@@ -15,7 +15,7 @@ use axum::{Json, Router};
 use futures::stream::{self, StreamExt};
 use mc_api_types::{
     ApiError, ApiErrorCode, ChatRequest, ChatSessionDetailResponse, ChatSessionListItem,
-    ChatSessionListResponse, ChatSessionTurn, ChatStreamEvent,
+    ChatSessionListResponse, ChatSessionTurn, ChatSessionWorkPart, ChatStreamEvent,
 };
 use mc_chat::{
     AgentChatRequest, ChatError, ChatMessage, FollowUpRequest, MessageRole, SummaryStore,
@@ -23,7 +23,7 @@ use mc_chat::{
 use mc_db::db::repos::chat_messages;
 use mc_db::db::repos::chat_sessions;
 use mc_db::model::chat_quota_exempt;
-use mc_db::model::ChatTurnRow;
+use mc_db::model::{ChatTurnRow, ChatWorkPart};
 use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
 use tokio_util::sync::CancellationToken;
@@ -222,13 +222,15 @@ async fn post_chat(
     tokio::spawn(async move {
         let mut agent_stream = agent_stream;
         let mut assistant_content = String::new();
-        let mut tool_names = Vec::new();
+        let mut work_parts: Vec<ChatWorkPart> = Vec::new();
+        let mut reasoning_open = false;
         while let Some(item) = agent_stream.next().await {
             if spawn_cancel.is_cancelled() {
                 break;
             }
             match item {
                 Ok(ChatStreamEvent::Delta { content }) => {
+                    reasoning_open = false;
                     assistant_content.push_str(&content);
                     if tx
                         .send(Ok(ChatStreamEvent::Delta { content }))
@@ -238,13 +240,27 @@ async fn post_chat(
                         break;
                     }
                 }
-                Ok(event @ ChatStreamEvent::ReasoningDelta { .. }) => {
-                    if tx.send(Ok(event)).await.is_err() {
+                Ok(ChatStreamEvent::ReasoningDelta { content }) => {
+                    match work_parts.last_mut() {
+                        Some(ChatWorkPart::Reasoning { content: text }) if reasoning_open => {
+                            text.push_str(&content);
+                        }
+                        _ => work_parts.push(ChatWorkPart::Reasoning {
+                            content: content.clone(),
+                        }),
+                    }
+                    reasoning_open = true;
+                    if tx
+                        .send(Ok(ChatStreamEvent::ReasoningDelta { content }))
+                        .await
+                        .is_err()
+                    {
                         break;
                     }
                 }
                 Ok(ChatStreamEvent::ToolDone { name }) => {
-                    tool_names.push(name.clone());
+                    reasoning_open = false;
+                    work_parts.push(ChatWorkPart::Tool { name: name.clone() });
                     if tx
                         .send(Ok(ChatStreamEvent::ToolDone { name }))
                         .await
@@ -259,18 +275,24 @@ async fn post_chat(
                     }
                 }
                 Ok(event @ ChatStreamEvent::Usage { .. }) => {
+                    reasoning_open = false;
                     if tx.send(Ok(event)).await.is_err() {
                         break;
                     }
                 }
                 Ok(mut done @ ChatStreamEvent::Done { .. }) => {
+                    let duration_ms = match &done {
+                        ChatStreamEvent::Done { duration_ms, .. } => *duration_ms,
+                        _ => 0,
+                    };
                     if let Err(err) = chat_sessions::append_turn_pair(
                         &pool,
                         user_id,
                         session_id,
                         &user_message,
                         &assistant_content,
-                        &tool_names,
+                        &work_parts,
+                        duration_ms,
                     )
                     .await
                     {
@@ -593,7 +615,15 @@ fn turn_to_dto(turn: ChatTurnRow) -> ChatSessionTurn {
     ChatSessionTurn {
         role: turn.role,
         content: turn.content,
-        tool_names: turn.tool_names,
+        parts: turn
+            .parts
+            .into_iter()
+            .map(|part| match part {
+                ChatWorkPart::Reasoning { content } => ChatSessionWorkPart::Reasoning { content },
+                ChatWorkPart::Tool { name } => ChatSessionWorkPart::Tool { name },
+            })
+            .collect(),
+        duration_ms: turn.duration_ms,
         created_at: turn.created_at,
     }
 }

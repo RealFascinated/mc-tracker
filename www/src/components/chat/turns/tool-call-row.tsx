@@ -8,7 +8,7 @@ export function ChatToolCallRow({ part }: { part: ChatToolPart }) {
 
   return (
     <div className="flex w-full min-w-0 justify-start">
-      <div className="text-muted-foreground inline-flex max-w-[88%] items-center gap-1.5 text-xs">
+      <div className="text-muted-foreground inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs">
         {running ? (
           <WrenchIcon className="size-3.5 shrink-0 animate-pulse stroke-[1.75]" />
         ) : (

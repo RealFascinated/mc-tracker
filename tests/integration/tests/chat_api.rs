@@ -48,6 +48,7 @@ impl ChatAgent for MockChatAgent {
                 truncated: false,
                 finish_reason: None,
                 quota_used: None,
+                duration_ms: 0,
             }),
         ];
         Box::pin(futures::stream::iter(events))
@@ -90,7 +91,7 @@ impl ChatAgent for UsageTrackingChatAgent {
 
     fn chat_stream(
         &self,
-        request: AgentChatRequest,
+        _request: AgentChatRequest,
         config: AgentConfig,
         _cancel: CancellationToken,
     ) -> Pin<Box<dyn Stream<Item = Result<ChatStreamEvent, ChatError>> + Send>> {
@@ -99,7 +100,8 @@ impl ChatAgent for UsageTrackingChatAgent {
             completion_tokens: 30,
             context_max: config.context_max,
             turn_total_tokens: 150,
-            session_total_tokens: request.session_tokens_used + 150,
+            compact_at: config.context_max,
+            breakdown: None,
             cached_tokens: None,
             cache_write_tokens: None,
             reasoning_tokens: None,
@@ -117,6 +119,7 @@ impl ChatAgent for UsageTrackingChatAgent {
                 truncated: false,
                 finish_reason: None,
                 quota_used: None,
+                duration_ms: 0,
             }),
         ];
         Box::pin(futures::stream::iter(events))

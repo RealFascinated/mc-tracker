@@ -19,12 +19,21 @@ pub struct ChatSessionListResponse {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ChatSessionWorkPart {
+    Reasoning { content: String },
+    Tool { name: String },
+}
+
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatSessionTurn {
     pub role: String,
     pub content: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub tool_names: Vec<String>,
+    pub parts: Vec<ChatSessionWorkPart>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<u64>,
     pub created_at: DateTime<Utc>,
 }
 
