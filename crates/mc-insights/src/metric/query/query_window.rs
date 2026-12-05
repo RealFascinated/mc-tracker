@@ -12,6 +12,15 @@ pub struct MetricQueryWindow {
 
 impl MetricQueryWindow {
     pub fn parse(from_epoch: i64, to_epoch: i64) -> Result<Self, MetricsError> {
+        Self::parse_with_max_points(from_epoch, to_epoch, step_policy::max_points())
+    }
+
+    /// Like [`Self::parse`], but sizes the step for at most `max_points` samples.
+    pub fn parse_with_max_points(
+        from_epoch: i64,
+        to_epoch: i64,
+        max_points: u64,
+    ) -> Result<Self, MetricsError> {
         let from = unix_epoch(from_epoch)?;
         let to = unix_epoch(to_epoch)?;
         let now = SystemTime::now();
@@ -39,7 +48,7 @@ impl MetricQueryWindow {
         Ok(Self {
             from,
             to: clamped_to,
-            step: step_policy::step_for(span),
+            step: step_policy::step_for(span, max_points),
         })
     }
 

@@ -28,6 +28,8 @@ import {
 import type { MetricTimeWindow } from "@/lib/metrics/time-window";
 
 const SERVER_CARD_CHART_HEIGHT = 88;
+/** Sparkline point budget: keeps long ranges readable instead of a dense blob. */
+const SERVER_CARD_SPARKLINE_MAX_POINTS = 150;
 
 type ServerMetricsGridProps = {
   servers: ServerListItem[];
@@ -130,7 +132,7 @@ export function ServerMetricsGrid({
     (server: ServerListItem) =>
       createServerPlayersChart(
         `server-players-${server.id}`,
-        "autoMin",
+        "auto",
         undefined,
         server.status === "offline" ? OFFLINE_CHART_COLOR : undefined,
       ),
@@ -145,7 +147,12 @@ export function ServerMetricsGrid({
   >(
     () => ({
       options: (timeWindow) =>
-        toVisibleTimeseriesOptions(perServerTimeseriesQueryOptions(timeWindow)),
+        toVisibleTimeseriesOptions(
+          perServerTimeseriesQueryOptions(
+            timeWindow,
+            SERVER_CARD_SPARKLINE_MAX_POINTS,
+          ),
+        ),
       extract: (server, batch) =>
         batch.servers.find((entry) => entry.id === server.id),
     }),

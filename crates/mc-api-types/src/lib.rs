@@ -17,7 +17,7 @@ pub use request::servers::{
     ServersListStatus, ServersSearchQuery, SortOrder, UpdateServerRequest,
 };
 pub use request::settings::PatchSettingRequest;
-pub use request::timeseries::TimeseriesQuery;
+pub use request::timeseries::{PerServerTimeseriesQuery, TimeseriesQuery};
 pub use request::users::PatchUserFlagsRequest;
 pub use response::{
     timeseries_keys, AdminServerResponse, AdminServersListResponse, AdminUser,

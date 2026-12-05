@@ -159,11 +159,22 @@ export type PerServerTimeseriesResponse = {
   errors: PartialError[];
 };
 
-export function getPerServerTimeseries(from: number, to: number) {
+/**
+ * Fetches per-server player lanes. `maxPoints` asks the API for a coarser step
+ * (peak per bucket) so small sparklines stay legible; omit it for the default resolution.
+ */
+export function getPerServerTimeseries(
+  from: number,
+  to: number,
+  maxPoints?: number,
+) {
   const params = new URLSearchParams({
     from: String(from),
     to: String(to),
   });
+  if (maxPoints !== undefined) {
+    params.set("maxPoints", String(maxPoints));
+  }
   return apiFetch<PerServerTimeseriesResponse>(
     `/servers/timeseries/per-server?${params}`,
     { credentials: "omit" },

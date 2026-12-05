@@ -1,7 +1,8 @@
 use crate::error::InsightsError;
 use crate::metric::{
-    avg_over_time, per_server_players_series, player_count_series, players_by_asn_series,
-    players_for_asn_series, total_players_by_type_series, total_players_series, VmRangeQuery,
+    avg_over_time, per_server_players_bucket_max_series, per_server_players_series,
+    player_count_series, players_by_asn_series, players_for_asn_series,
+    total_players_by_type_series, total_players_series, MetricQueryWindow, VmRangeQuery,
 };
 
 use super::resolution::PlayersResolution;
@@ -100,12 +101,33 @@ fn build_chart_lanes_query(
         .map_err(InsightsError::from)
 }
 
+/// Builds the homepage per-server lanes query. Without `max_points` it keeps the
+/// default chart step; with it, the step is coarsened to that point budget and
+/// each bucket reports its peak instead of a single sample.
 pub fn build_per_server_players_query(
     environment: &str,
     from_epoch: i64,
     to_epoch: i64,
+    max_points: Option<u64>,
 ) -> Result<VmRangeQuery, InsightsError> {
-    build_chart_lanes_query(per_server_players_series(environment), from_epoch, to_epoch)
+    let Some(max_points) = max_points else {
+        return build_chart_lanes_query(
+            per_server_players_series(environment),
+            from_epoch,
+            to_epoch,
+        );
+    };
+
+    let step = MetricQueryWindow::parse_with_max_points(from_epoch, to_epoch, max_points)
+        .map_err(InsightsError::from)?
+        .step();
+    VmRangeQuery::builder()
+        .promql(per_server_players_bucket_max_series(environment, step))
+        .set_from(from_epoch)
+        .set_to(to_epoch)
+        .step(step)
+        .build()
+        .map_err(InsightsError::from)
 }
 
 pub fn build_per_asn_players_query(
@@ -120,6 +142,7 @@ pub fn build_per_asn_players_query(
 mod tests {
     use std::time::Duration;
 
+    use crate::metric::max_points;
     use crate::metric::query::step_for;
 
     use super::*;
@@ -144,7 +167,7 @@ mod tests {
             .contains(r#"id="abc""#));
         assert_eq!(
             query.window().step(),
-            step_for(Duration::from_secs((to - from) as u64))
+            step_for(Duration::from_secs((to - from) as u64), max_points())
         );
     }
 
@@ -168,7 +191,7 @@ mod tests {
             .starts_with("avg_over_time("));
         assert_eq!(
             query.window().step(),
-            step_for(Duration::from_secs((to - from) as u64))
+            step_for(Duration::from_secs((to - from) as u64), max_points())
         );
     }
 
@@ -184,7 +207,7 @@ mod tests {
                 build_players_query(resolution, "production", from, to, Some("abc"), None).unwrap();
             assert_eq!(
                 query.window().step(),
-                step_for(Duration::from_secs((to - from) as u64))
+                step_for(Duration::from_secs((to - from) as u64), max_points())
             );
         }
     }
@@ -209,7 +232,7 @@ mod tests {
             .starts_with("avg_over_time("));
         assert_eq!(
             query.window().step(),
-            step_for(Duration::from_secs((to - from) as u64))
+            step_for(Duration::from_secs((to - from) as u64), max_points())
         );
     }
 }

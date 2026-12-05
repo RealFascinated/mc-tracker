@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use crate::metric::query::promql::vector_selector;
+use crate::metric::query::step_policy;
 use crate::metric::schema::{labels, METRIC_PLAYER_COUNT};
 
 fn player_count_by_environment(environment: &str) -> String {
@@ -37,6 +39,20 @@ fn total_players_aggregate(environment: &str) -> String {
 /// Returns one time series per server, labeled by `id`.
 pub fn per_server_players_series(environment: &str) -> String {
     format!(r#"sum by (id) ({})"#, player_count_by_server(environment))
+}
+
+/// Per-server players where each `step` bucket keeps its peak. The inner series
+/// is sampled ~12 times per bucket (never finer than the policy minimum step),
+/// which keeps long ranges cheap while still catching peaks.
+/// `max_over_time(sum by (id) (max by (id, type) (...))[{step}s:{resolution}s])`
+pub fn per_server_players_bucket_max_series(environment: &str, step: Duration) -> String {
+    let resolution = (step / 12).max(step_policy::min_step());
+    format!(
+        r#"max_over_time(({})[{}s:{}s])"#,
+        per_server_players_series(environment),
+        step.as_secs(),
+        resolution.as_secs(),
+    )
 }
 
 /// `max_over_time(sum(max by (id, type) (...))[24h:])`

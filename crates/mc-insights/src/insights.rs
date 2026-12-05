@@ -25,7 +25,7 @@ use crate::core::{
 use crate::error::InsightsError;
 use crate::metric::AlignedLane;
 use crate::metric::{
-    avg_trend_by_server, labels, peak_players_24h, peak_players_24h_by_asn,
+    avg_trend_by_server, clamp_max_points, labels, peak_players_24h, peak_players_24h_by_asn,
     peak_players_24h_by_server, peak_players_7d, peak_players_month_query, LabeledInstantValue,
     PlayerCountEntry, PlayerCountRegistry, VmPushClient, VmQueryBuilder, VmQueryClient,
     VmRangeQuery,
@@ -452,14 +452,18 @@ impl Insights {
         })
     }
 
+    /// Per-server player lanes for the given window. `max_points` (clamped to the
+    /// supported budget) coarsens the step; `None` keeps the default chart resolution.
     pub async fn per_server_players_lanes(
         &self,
         catalog: &dyn ServerCatalog,
         from: i64,
         to: i64,
+        max_points: Option<u64>,
     ) -> Result<ServersCompareTimeseriesResponse, InsightsError> {
         parse_chart_epochs(from, to)?;
-        let query = build_per_server_players_query(catalog.environment(), from, to)?;
+        let max_points = max_points.map(clamp_max_points);
+        let query = build_per_server_players_query(catalog.environment(), from, to, max_points)?;
 
         let labeled_lanes = self
             .query_client

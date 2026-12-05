@@ -119,16 +119,20 @@ export function totalTimeseriesQueryOptions(window: MetricTimeWindow) {
   });
 }
 
-export function perServerTimeseriesQueryOptions(window: MetricTimeWindow) {
+export function perServerTimeseriesQueryOptions(
+  window: MetricTimeWindow,
+  maxPoints?: number,
+) {
   return queryOptions({
     queryKey: [
       ...serversTimeseriesQueryKey,
       "per-server",
       metricTimeWindowQueryKey(window),
+      maxPoints ?? "default",
     ] as const,
     queryFn: () => {
       const { from, to } = metricTimeWindowToEpochWindow(window);
-      return getPerServerTimeseries(from, to);
+      return getPerServerTimeseries(from, to, maxPoints);
     },
     placeholderData: keepPreviousData,
   });

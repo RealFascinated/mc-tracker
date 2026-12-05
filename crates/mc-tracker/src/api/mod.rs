@@ -9,9 +9,9 @@ use axum::{Json, Router};
 use chrono::{TimeZone, Utc};
 use mc_api_types::{
     ApiError, ApiErrorCode, AsnDetailQuery, AsnTimeseriesQuery, AsnsListQuery, AsnsListResponse,
-    ErrorTarget, HealthResponse, MonitoredServerEventResponse, PartialError, ServersCompareQuery,
-    ServersListQuery, ServersListResponse, ServersSearchQuery, ServersSearchResponse,
-    SettingsListResponse, TimeseriesQuery,
+    ErrorTarget, HealthResponse, MonitoredServerEventResponse, PartialError,
+    PerServerTimeseriesQuery, ServersCompareQuery, ServersListQuery, ServersListResponse,
+    ServersSearchQuery, ServersSearchResponse, SettingsListResponse, TimeseriesQuery,
 };
 use mc_common::constants::limits::{DEFAULT_PAGE_LIMIT, MAX_COMPARE_SERVERS, MAX_PAGE_LIMIT};
 use mc_db::db::repos::monitored_server_events;
@@ -327,11 +327,16 @@ async fn total_timeseries(
 
 async fn per_server_timeseries(
     State(state): State<AppState>,
-    Query(query): Query<TimeseriesQuery>,
+    Query(query): Query<PerServerTimeseriesQuery>,
 ) -> Response {
     match state
         .insights
-        .per_server_players_lanes(state.manager.as_ref(), query.from, query.to)
+        .per_server_players_lanes(
+            state.manager.as_ref(),
+            query.from,
+            query.to,
+            query.max_points,
+        )
         .await
     {
         Ok(response) => Json(response).into_response(),
