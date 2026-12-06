@@ -82,22 +82,6 @@ pub fn peak_players_month_query(environment: &str) -> String {
     total_players_series(environment)
 }
 
-fn total_players_by_type_aggregate(environment: &str, platform_type: &str) -> String {
-    let filtered = vector_selector(
-        METRIC_PLAYER_COUNT,
-        &BTreeMap::from([
-            (labels::TYPE, platform_type),
-            (labels::ENVIRONMENT, environment),
-        ]),
-    );
-    format!(r#"sum(max by (id, type) ({filtered}))"#)
-}
-
-/// `sum(max by (id, type) (minecraft_server_player_count{type="PC",environment="production"}))`
-pub fn total_players_by_type_series(environment: &str, platform_type: &str) -> String {
-    total_players_by_type_aggregate(environment, platform_type)
-}
-
 /// One series per platform `type` label, each the total players of that type:
 /// `sum by (type) (max by (id, type) (minecraft_server_player_count{environment="production"}))`
 pub fn total_players_by_type_breakdown_series(environment: &str) -> String {

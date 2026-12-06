@@ -1,39 +1,11 @@
 use crate::error::InsightsError;
 use crate::metric::{
     avg_over_time, per_server_players_bucket_max_series, per_server_players_series,
-    player_count_series, players_by_asn_series, players_for_asn_series,
-    total_players_by_type_series, total_players_series, MetricQueryWindow, VmRangeQuery,
+    player_count_series, players_by_asn_series, players_for_asn_series, total_players_series,
+    MetricQueryWindow, VmRangeQuery,
 };
 
 use super::resolution::PlayersResolution;
-
-pub fn build_total_players_by_type_query(
-    resolution: PlayersResolution,
-    environment: &str,
-    platform_type: &str,
-    from_epoch: i64,
-    to_epoch: i64,
-) -> Result<VmRangeQuery, InsightsError> {
-    let promql = match resolution {
-        PlayersResolution::Chart => total_players_by_type_series(environment, platform_type),
-        PlayersResolution::DailyAverage => avg_over_time(
-            &total_players_by_type_series(environment, platform_type),
-            "1d",
-        ),
-        PlayersResolution::WeeklyAverage => avg_over_time(
-            &total_players_by_type_series(environment, platform_type),
-            "7d",
-        ),
-    };
-
-    VmRangeQuery::builder()
-        .promql(promql)
-        .set_from(from_epoch)
-        .set_to(to_epoch)
-        .chart_step()
-        .build()
-        .map_err(InsightsError::from)
-}
 
 pub fn build_players_query(
     resolution: PlayersResolution,
