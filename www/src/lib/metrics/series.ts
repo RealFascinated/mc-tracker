@@ -15,6 +15,8 @@ export type ChartSeries = {
   render?: ChartSeriesRender;
   color?: ChartSeriesColor;
   fill?: boolean;
+  /** Connect the line across null samples (sparse series). Defaults to false. */
+  spanGaps?: boolean;
 };
 
 export function chartYMax(...series: Array<MetricValues>): number {
@@ -87,6 +89,7 @@ export function buildMultiSeriesData(
   negated: Array<boolean>;
   axes: Array<ChartAxis>;
   renders: Array<ChartSeriesRender>;
+  spanGaps: Array<boolean>;
   sourceIndices: Array<number>;
 } | null {
   const active: Array<{ entry: ChartSeries; index: number }> = [];
@@ -111,6 +114,7 @@ export function buildMultiSeriesData(
   const negated: Array<boolean> = [];
   const axes: Array<ChartAxis> = [];
   const renders: Array<ChartSeriesRender> = [];
+  const spanGaps: Array<boolean> = [];
   const sourceIndices: Array<number> = [];
 
   for (const { entry, index } of active) {
@@ -127,11 +131,12 @@ export function buildMultiSeriesData(
     negated.push(entry.negate ?? false);
     axes.push(entry.axis ?? "left");
     renders.push(entry.render ?? "line");
+    spanGaps.push(entry.spanGaps ?? false);
     sourceIndices.push(index);
   }
 
   if (labels.length === 0) return null;
-  return { data, labels, negated, axes, renders, sourceIndices };
+  return { data, labels, negated, axes, renders, spanGaps, sourceIndices };
 }
 
 export function stackAlignedData(data: uPlot.AlignedData): {

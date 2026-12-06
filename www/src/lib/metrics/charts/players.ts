@@ -65,6 +65,7 @@ export function createServerPlayersChart(
       unit: "count",
       axis: "left",
       color: SERIES_CYAN,
+      spanGaps: true,
     });
   }
   if (avgOverlays?.weeklyAvg) {
@@ -74,6 +75,7 @@ export function createServerPlayersChart(
       unit: "count",
       axis: "left",
       color: SERIES_PINK,
+      spanGaps: true,
     });
   }
   return def;

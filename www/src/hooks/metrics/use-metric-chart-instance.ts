@@ -56,6 +56,8 @@ type UseMetricChartInstanceParams = {
   negatedKey: string;
   seriesRenders: Array<ChartSeriesRender>;
   seriesRendersKey: string;
+  seriesSpanGaps: Array<boolean>;
+  seriesSpanGapsKey: string;
   seriesColors: Array<string> | undefined;
   seriesFills: Array<boolean | undefined> | undefined;
   seriesFillsKey: string;
@@ -102,6 +104,8 @@ function useMetricChartInstance({
   negatedKey,
   seriesRenders,
   seriesRendersKey,
+  seriesSpanGaps,
+  seriesSpanGapsKey,
   seriesColors,
   seriesFills,
   seriesFillsKey,
@@ -134,6 +138,7 @@ function useMetricChartInstance({
   const negatedRef = useRef(negated);
   const seriesFillsRef = useRef(seriesFills);
   const seriesRendersRef = useRef(seriesRenders);
+  const seriesSpanGapsRef = useRef(seriesSpanGaps);
   const seriesAxisIdsRef = useRef(seriesAxisIds);
   chartZoomRef.current = chartZoom;
   themeRef.current = resolvedTheme;
@@ -143,6 +148,7 @@ function useMetricChartInstance({
   negatedRef.current = negated;
   seriesFillsRef.current = seriesFills;
   seriesRendersRef.current = seriesRenders;
+  seriesSpanGapsRef.current = seriesSpanGaps;
   seriesAxisIdsRef.current = seriesAxisIds;
 
   useLayoutEffect(() => {
@@ -190,6 +196,7 @@ function useMetricChartInstance({
         ? { min: mountXWindow.from, max: mountXWindow.to }
         : undefined,
       seriesRenders: seriesRendersRef.current,
+      seriesSpanGaps: seriesSpanGapsRef.current,
       stacked,
       bands: mountBands,
       bidirectional,
@@ -356,6 +363,7 @@ function useMetricChartInstance({
     seriesFillsKey,
     seriesFormattersRef,
     seriesRendersKey,
+    seriesSpanGapsKey,
     setLayoutDensity,
     showTooltip,
     sizeRef,

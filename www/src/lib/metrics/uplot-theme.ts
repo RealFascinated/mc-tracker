@@ -196,6 +196,8 @@ type BuildUPlotOptionsParams = {
   seriesFormatters?: Array<(value: number) => string>;
   xRange?: ChartXRange;
   seriesRenders?: Array<ChartSeriesRender>;
+  /** Per series: connect the line across null samples. */
+  seriesSpanGaps?: Array<boolean>;
   stacked?: boolean;
   bands?: Array<uPlot.Band>;
   bidirectional?: boolean;
@@ -327,6 +329,7 @@ export function buildUPlotOptions({
   seriesFormatters = [],
   xRange,
   seriesRenders = [],
+  seriesSpanGaps = [],
   bands,
   bidirectional = false,
   negated = [],
@@ -437,7 +440,7 @@ export function buildUPlotOptions({
                   width: 1.75,
                   points: { show: false },
                 }),
-          spanGaps: false,
+          spanGaps: seriesSpanGaps[index] ?? false,
           value: (
             _self: uPlot,
             rawValue: number | null,

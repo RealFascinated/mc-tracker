@@ -208,6 +208,7 @@ function MetricChartPanel({
             seriesAxisIds={seriesAxisIds}
             negated={built.negated}
             seriesRenders={built.renders}
+            seriesSpanGaps={built.spanGaps}
             seriesFormatters={config.seriesFormatters}
             height={height}
             mode={mode}
@@ -250,6 +251,7 @@ function MetricChartPanel({
             seriesAxisIds={seriesAxisIds}
             negated={built.negated}
             seriesRenders={built.renders}
+            seriesSpanGaps={built.spanGaps}
             seriesFormatters={config.seriesFormatters}
             height={height}
             mode={mode}

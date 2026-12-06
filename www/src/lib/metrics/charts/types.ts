@@ -28,6 +28,12 @@ export type ChartSeriesDefinition = {
   valueFormatter?: (value: number) => string;
   color?: ChartSeriesColor;
   fill?: boolean;
+  /**
+   * Connect the line across null samples. Needed for sparse series (e.g. one
+   * point per day) that sit mostly null on the shared timestamp grid.
+   * Defaults to false.
+   */
+  spanGaps?: boolean;
 };
 
 export type ChartDefinition = {

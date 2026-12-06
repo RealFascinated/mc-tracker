@@ -105,6 +105,7 @@ function MetricChartView({
           seriesColors={seriesColors}
           negated={built.negated}
           seriesRenders={built.renders}
+          seriesSpanGaps={built.spanGaps}
           seriesFormatters={config.seriesFormatters}
           queryWindow={queryWindow}
           height={sparklineHeight}

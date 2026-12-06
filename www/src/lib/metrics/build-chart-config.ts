@@ -79,6 +79,7 @@ export function buildChartConfig(
       render: entry.render,
       color: entry.color,
       fill: entry.fill,
+      spanGaps: entry.spanGaps,
     });
     seriesFormatters.push(
       entry.valueFormatter ?? unitFormatter(entry.unit).formatValue,

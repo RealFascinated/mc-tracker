@@ -37,6 +37,7 @@ export type MetricChartMode = "line" | "stack";
 
 const EMPTY_NEGATED: Array<boolean> = [];
 const EMPTY_SERIES_RENDERS: Array<ChartSeriesRender> = [];
+const EMPTY_SERIES_SPAN_GAPS: Array<boolean> = [];
 
 type MetricChartProps = {
   data: uPlot.AlignedData;
@@ -45,6 +46,7 @@ type MetricChartProps = {
   seriesAxisIds: Array<string>;
   negated?: Array<boolean>;
   seriesRenders?: Array<ChartSeriesRender>;
+  seriesSpanGaps?: Array<boolean>;
   seriesFormatters?: Array<(value: number) => string>;
   height?: number;
   sizeRef?: RefObject<HTMLElement | null>;
@@ -81,6 +83,7 @@ function MetricChart({
   seriesAxisIds,
   negated = EMPTY_NEGATED,
   seriesRenders = EMPTY_SERIES_RENDERS,
+  seriesSpanGaps = EMPTY_SERIES_SPAN_GAPS,
   seriesFormatters,
   height = 260,
   sizeRef,
@@ -138,6 +141,7 @@ function MetricChart({
   const negatedKey = negated.map(String).join("\0");
   const seriesAxisIdsKey = seriesAxisIds.join("\0");
   const seriesRendersKey = seriesRenders.join("\0");
+  const seriesSpanGapsKey = seriesSpanGaps.map(String).join("\0");
   const seriesFillsKey =
     seriesFills?.map((seriesFill) => String(seriesFill)).join("\0") ?? "";
   const chartAxesKey = chartAxes
@@ -259,6 +263,8 @@ function MetricChart({
     negatedKey,
     seriesRenders,
     seriesRendersKey,
+    seriesSpanGaps,
+    seriesSpanGapsKey,
     seriesColors,
     seriesFills,
     seriesFillsKey,
