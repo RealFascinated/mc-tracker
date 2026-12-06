@@ -55,6 +55,7 @@ rust-embed = { version = "8", optional = true }
 tracing = { workspace = true }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { workspace = true }
+mimalloc = "0.1.52"
 
 [dev-dependencies]
 chrono = { workspace = true }

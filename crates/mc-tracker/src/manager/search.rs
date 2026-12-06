@@ -1,10 +1,16 @@
+use std::io::Write;
+
 use mc_api_types::{ServerStatus, ServersListPlatform, ServersListStatus};
 use mc_db::model::Platform;
 use mc_search::{matches, score_str, SearchField};
+use uuid::Uuid;
 
 use super::tracked::TrackedServer;
 
 pub(crate) type AsnAggregateKey = mc_insights::AsnPeakKey;
+
+/// Longest decimal form of an `i32` port, including the sign.
+const PORT_BUFFER_LEN: usize = 11;
 
 #[derive(Debug, Clone)]
 pub(crate) struct AsnAggregate {
@@ -13,38 +19,52 @@ pub(crate) struct AsnAggregate {
     pub server_count: u32,
 }
 
-pub(crate) fn server_search_values<'a>(
-    server: &'a TrackedServer,
-    id: &'a str,
-    port: Option<&'a str>,
-) -> Vec<&'a str> {
-    let mut values = vec![
+/// Calls `visit` with the searchable values of `server`: name, host, platform, ASN, ASN org,
+/// id and port (when set). The id and port are formatted into stack buffers so searching
+/// does not heap-allocate per server.
+fn with_server_search_values<T>(server: &TrackedServer, visit: impl FnOnce(&[&str]) -> T) -> T {
+    let mut id_buffer = Uuid::encode_buffer();
+    let id = server
+        .config
+        .id
+        .as_hyphenated()
+        .encode_lower(&mut id_buffer);
+    let mut port_buffer = [0u8; PORT_BUFFER_LEN];
+    let port = server
+        .config
+        .port
+        .map(|value| format_port(value, &mut port_buffer));
+
+    let values = [
         server.config.name.as_str(),
         server.config.host.as_str(),
         server.config.platform.as_str(),
         server.asn.asn.as_str(),
         server.asn.asn_org.as_str(),
         id,
+        port.unwrap_or(""),
     ];
-    if let Some(port) = port {
-        values.push(port);
-    }
-    values
+    let value_count = if port.is_some() { 7 } else { 6 };
+    visit(&values[..value_count])
+}
+
+/// Writes `port` as decimal digits into `buffer` and returns them as a string slice.
+fn format_port(port: i32, buffer: &mut [u8; PORT_BUFFER_LEN]) -> &str {
+    let mut cursor: &mut [u8] = buffer.as_mut_slice();
+    write!(cursor, "{port}").expect("an i32 always fits in the port buffer");
+    let written = PORT_BUFFER_LEN - cursor.len();
+    std::str::from_utf8(&buffer[..written]).expect("decimal digits are valid UTF-8")
 }
 
 pub(crate) fn matches_server_search(server: &TrackedServer, search: Option<&str>) -> bool {
-    let id = server.config.id.to_string();
-    let port = server.config.port.map(|value| value.to_string());
-    let values = server_search_values(server, &id, port.as_deref());
-    let fields: Vec<SearchField<'_>> = values.iter().map(|v| SearchField::new(v)).collect();
-    matches(search, &fields)
+    with_server_search_values(server, |values| {
+        mc_search::matches_str(search.unwrap_or(""), values)
+    })
 }
 
+/// Relevance score of `server` for `query` (0 = no match); see `mc_search::score_str`.
 pub(crate) fn server_search_relevance(server: &TrackedServer, query: &str) -> u8 {
-    let id = server.config.id.to_string();
-    let port = server.config.port.map(|value| value.to_string());
-    let values = server_search_values(server, &id, port.as_deref());
-    score_str(query, &values)
+    with_server_search_values(server, |values| score_str(query, values))
 }
 
 pub(crate) fn asn_key(server: &TrackedServer) -> AsnAggregateKey {

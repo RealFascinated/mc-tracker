@@ -35,9 +35,73 @@ struct VmResult {
     #[serde(default)]
     metric: serde_json::Map<String, serde_json::Value>,
     #[serde(default)]
-    value: Option<(f64, String)>,
+    value: Option<VmSample>,
     #[serde(default)]
-    values: Vec<(f64, String)>,
+    values: Vec<VmSample>,
+}
+
+/// One `[timestamp, "value"]` pair, with the value string parsed during
+/// deserialization so no per-sample `String` is allocated. Unparseable values
+/// become `None`.
+#[derive(Debug, Clone, Copy)]
+struct VmSample {
+    timestamp: i64,
+    value: Option<f64>,
+}
+
+impl<'de> Deserialize<'de> for VmSample {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct SampleVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for SampleVisitor {
+            type Value = VmSample;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a [timestamp, \"value\"] pair")
+            }
+
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut sequence: A,
+            ) -> Result<VmSample, A::Error> {
+                let timestamp: f64 = sequence
+                    .next_element()?
+                    .ok_or_else(|| serde::de::Error::invalid_length(0, &self))?;
+                let value: ParsedValue = sequence
+                    .next_element()?
+                    .ok_or_else(|| serde::de::Error::invalid_length(1, &self))?;
+                Ok(VmSample {
+                    timestamp: normalize_timestamp(timestamp),
+                    value: value.0,
+                })
+            }
+        }
+
+        deserializer.deserialize_seq(SampleVisitor)
+    }
+}
+
+/// A JSON string parsed straight into `f64` without allocating.
+struct ParsedValue(Option<f64>);
+
+impl<'de> Deserialize<'de> for ParsedValue {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ValueVisitor;
+
+        impl serde::de::Visitor<'_> for ValueVisitor {
+            type Value = ParsedValue;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a numeric string")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<ParsedValue, E> {
+                Ok(ParsedValue(text.parse::<f64>().ok()))
+            }
+        }
+
+        deserializer.deserialize_str(ValueVisitor)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -121,8 +185,8 @@ impl VmQueryClient {
         response
             .results
             .first()
-            .and_then(|result| result.value.as_ref())
-            .and_then(|(_, value)| value.parse().ok())
+            .and_then(|result| result.value)
+            .and_then(|sample| sample.value)
     }
 
     /// One entry per instant-vector result, preserving series labels.
@@ -131,7 +195,7 @@ impl VmQueryClient {
             .results
             .iter()
             .filter_map(|result| {
-                let value = result.value.as_ref()?.1.parse().ok()?;
+                let value = result.value?.value?;
                 Some(LabeledInstantValue {
                     labels: result.metric.clone(),
                     value,
@@ -145,11 +209,11 @@ impl VmQueryClient {
         let mut merged: BTreeMap<i64, f64> = BTreeMap::new();
 
         for result in &response.results {
-            for (timestamp, value) in &result.values {
-                let Some(parsed) = value.parse::<f64>().ok() else {
+            for sample in &result.values {
+                let Some(parsed) = sample.value else {
                     continue;
                 };
-                let timestamp = normalize_timestamp(*timestamp);
+                let timestamp = sample.timestamp;
                 merged
                     .entry(timestamp)
                     .and_modify(|current| *current = current.max(parsed))
@@ -175,7 +239,7 @@ impl VmQueryClient {
     pub async fn execute_lane(&self, query: &VmRangeQuery) -> Result<AlignedLane, MetricsError> {
         let window = query.window();
         let samples = self.execute_range(query).await?;
-        let (timestamps, values) = align_samples_to_window(window, &samples);
+        let (timestamps, values) = align_samples_to_window(window, samples.iter().copied());
         Ok(AlignedLane {
             step_secs: window.step_seconds(),
             timestamps,
@@ -227,16 +291,13 @@ impl VmQueryClient {
                 continue;
             }
 
-            let samples: Vec<(i64, Option<f64>)> = result
-                .values
-                .iter()
-                .filter_map(|(ts, val)| {
-                    let parsed = val.parse::<f64>().ok()?;
-                    Some((normalize_timestamp(*ts), Some(parsed)))
-                })
-                .collect();
-
-            let (timestamps, values) = align_samples_to_window(window, &samples);
+            let (timestamps, values) = align_samples_to_window(
+                window,
+                result
+                    .values
+                    .iter()
+                    .map(|sample| (sample.timestamp, sample.value)),
+            );
             lanes.push((
                 key,
                 AlignedLane {

@@ -19,6 +19,12 @@ use mc_tracker::manager::{spawn_push_loop, ServerManager};
 use tokio::signal;
 use tracing::info;
 
+/// mimalloc replaces the system allocator: the tracker makes many small
+/// allocations per request under load (JSON, query strings, PromQL, rows),
+/// where its thread-local free lists beat the default glibc allocator.
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 #[derive(Parser, Debug)]
 #[command(name = "mc-tracker", about = "Minecraft server tracker")]
 struct Config {

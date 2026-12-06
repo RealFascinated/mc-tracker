@@ -15,9 +15,9 @@ impl<'a> SearchField<'a> {
 /// Lowercase and strip non-alphanumeric characters so `wild network` matches `WildNetwork`.
 pub fn normalize(value: &str) -> String {
     value
-        .to_ascii_lowercase()
         .chars()
         .filter(|ch| ch.is_ascii_alphanumeric())
+        .map(|ch| ch.to_ascii_lowercase())
         .collect()
 }
 
@@ -92,34 +92,13 @@ pub fn matches(query: Option<&str>, fields: &[SearchField<'_>]) -> bool {
     matches_str(query, &values)
 }
 
+/// Whether `query` matches any of `values`, either per value or across all values combined.
 pub fn matches_str(query: &str, values: &[&str]) -> bool {
     let query = query.trim();
     if query.is_empty() {
         return true;
     }
-
-    let norm_query = normalize(query);
-    if norm_query.is_empty() {
-        return false;
-    }
-
-    let normalized: Vec<String> = values.iter().map(|value| normalize(value)).collect();
-    let combined: String = normalized.iter().map(String::as_str).collect();
-
-    if normalized.iter().any(|value| value.contains(&norm_query)) {
-        return true;
-    }
-
-    if combined.contains(&norm_query) {
-        return true;
-    }
-
-    let tokens = query_tokens(query);
-    if tokens.len() > 1 {
-        return tokens.iter().all(|token| combined.contains(token.as_str()));
-    }
-
-    false
+    score_str(query, values) > 0
 }
 
 /// Higher = better match. Returns 0 when there is no match.
@@ -128,20 +107,28 @@ pub fn score(query: &str, fields: &[SearchField<'_>]) -> u8 {
     score_str(query, &values)
 }
 
+/// Scores `query` against `values` in one pass: each value and the combined string
+/// are normalized exactly once, and a score of 0 means no match.
 pub fn score_str(query: &str, values: &[&str]) -> u8 {
-    if !matches_str(query, values) {
-        return 0;
-    }
-
     let norm_query = normalize(query);
     if norm_query.is_empty() {
         return 0;
     }
 
+    let normalized: Vec<String> = values.iter().map(|value| normalize(value)).collect();
+    let combined: String = normalized.concat();
+
+    let tokens = query_tokens(query);
+    let matched = normalized.iter().any(|value| value.contains(&norm_query))
+        || combined.contains(&norm_query)
+        || (tokens.len() > 1 && tokens.iter().all(|token| combined.contains(token.as_str())));
+    if !matched {
+        return 0;
+    }
+
     let mut best = 1u8;
-    for value in values {
-        let norm_value = normalize(value);
-        if norm_value == norm_query {
+    for norm_value in &normalized {
+        if *norm_value == norm_query {
             return 5;
         }
         if norm_value.starts_with(&norm_query) {
@@ -151,7 +138,6 @@ pub fn score_str(query: &str, values: &[&str]) -> u8 {
         }
     }
 
-    let combined: String = values.iter().map(|value| normalize(value)).collect();
     if combined.starts_with(&norm_query) {
         best = best.max(4);
     } else if norm_query.len() >= 3 && combined.contains(&norm_query) {

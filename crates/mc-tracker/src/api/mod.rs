@@ -311,14 +311,15 @@ async fn total_timeseries(
     State(state): State<AppState>,
     Query(query): Query<TimeseriesQuery>,
 ) -> Response {
-    match state
-        .insights
-        .total_players_lanes(state.manager.as_ref(), query.from, query.to)
-        .await
-    {
+    let (total_result, events) = tokio::join!(
+        state
+            .insights
+            .total_players_lanes(state.manager.as_ref(), query.from, query.to),
+        monitored_server_events_in_range(&state.pool, query.from, query.to),
+    );
+    match total_result {
         Ok(mut response) => {
-            response.events =
-                monitored_server_events_in_range(&state.pool, query.from, query.to).await;
+            response.events = events;
             Json(response).into_response()
         }
         Err(err) => map_insights_error(err),

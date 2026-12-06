@@ -381,17 +381,20 @@ impl ServerManager {
         let limit = limit.clamp(1, DEFAULT_LIST_LIMIT) as usize;
         let servers = self.servers.read().await;
 
-        let mut matches: Vec<_> = servers
+        // Relevance is computed once per server; a score of 0 means the server does not match.
+        let mut matches: Vec<(u8, &TrackedServer)> = servers
             .iter()
             .filter(|server| server.is_tracking())
-            .filter(|server| matches_server_search(server, Some(query)))
+            .filter_map(|server| {
+                let score = server_search_relevance(server, query);
+                (score > 0).then_some((score, server))
+            })
             .collect();
 
-        matches.sort_by(|left, right| {
-            let left_score = server_search_relevance(left, query);
-            let right_score = server_search_relevance(right, query);
+        // `sort_by` is stable, so servers that tie on every key keep their list order.
+        matches.sort_by(|(left_score, left), (right_score, right)| {
             right_score
-                .cmp(&left_score)
+                .cmp(left_score)
                 .then_with(|| {
                     let left_players = players_sort_key(left.players_online);
                     let right_players = players_sort_key(right.players_online);
@@ -403,7 +406,7 @@ impl ServerManager {
         let servers = matches
             .into_iter()
             .take(limit)
-            .map(|server| ServerSearchItemResponse {
+            .map(|(_, server)| ServerSearchItemResponse {
                 id: server.config.id.to_string(),
                 name: server.config.name.clone(),
                 server_type: server.config.platform.as_str().to_string(),
@@ -920,6 +923,52 @@ mod tests {
             .map(|server| server.id.parse::<Uuid>().unwrap())
             .collect();
         assert_eq!(ids, vec![id_high, id_mid, id_low, id_offline]);
+    }
+
+    #[tokio::test]
+    async fn servers_search_response_keeps_list_order_for_ties() {
+        let id_exact = Uuid::new_v4();
+        let id_first_tie = Uuid::new_v4();
+        let id_second_tie = Uuid::new_v4();
+        let id_third_tie = Uuid::new_v4();
+
+        let settings = SettingsStore::for_testing("development");
+        let manager = ServerManager::new(
+            vec![
+                sample_server_with_id(id_first_tie),
+                sample_server_with_id(id_exact),
+                sample_server_with_id(id_second_tie),
+                sample_server_with_id(id_third_tie),
+            ],
+            None,
+            settings,
+            fixture_geo(),
+            None,
+            "development",
+            test_insights("http://127.0.0.1:8428", "development"),
+        );
+
+        {
+            let mut servers = manager.servers.write().await;
+            servers[0].config.name = "Hypixel Mirror".into();
+            servers[1].config.name = "Hypixel".into();
+            servers[2].config.name = "Hypixel Mirror".into();
+            servers[3].config.name = "Hypixel Mirror".into();
+            for server in servers.iter_mut() {
+                server.players_online = Some(10);
+            }
+        }
+
+        let response = manager.servers_search_response(Some("hypixel"), 10).await;
+        let ids: Vec<_> = response
+            .servers
+            .iter()
+            .map(|server| server.id.parse::<Uuid>().unwrap())
+            .collect();
+        assert_eq!(
+            ids,
+            vec![id_exact, id_first_tie, id_second_tie, id_third_tie]
+        );
     }
 
     #[tokio::test]

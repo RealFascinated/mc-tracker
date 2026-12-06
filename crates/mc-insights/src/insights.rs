@@ -19,16 +19,17 @@ use uuid::Uuid;
 use crate::catalog::{AsnPeakKey, ServerCatalog};
 use crate::core::{
     build_per_asn_players_query, build_per_server_players_query, compare_servers_chart,
-    current_month_start, fetch_asn_lane, fetch_server_lane, fetch_total_lane,
-    fetch_total_lane_by_type, lane_to_timeseries_lanes, parse_chart_epochs, PlayersResolution,
+    current_month_start, fetch_asn_lane, fetch_server_lane, lane_to_timeseries_lanes,
+    parse_chart_epochs, PlayersResolution,
 };
 use crate::error::InsightsError;
+use crate::metric::query::align_samples_to_window;
 use crate::metric::AlignedLane;
 use crate::metric::{
     avg_trend_by_server, clamp_max_points, labels, peak_players_24h, peak_players_24h_by_asn,
-    peak_players_24h_by_server, peak_players_7d, peak_players_month_query, LabeledInstantValue,
-    PlayerCountEntry, PlayerCountRegistry, VmPushClient, VmQueryBuilder, VmQueryClient,
-    VmRangeQuery,
+    peak_players_24h_by_server, peak_players_7d, peak_players_month_query,
+    total_players_by_type_breakdown_series, LabeledInstantValue, PlayerCountEntry,
+    PlayerCountRegistry, VmPushClient, VmQueryBuilder, VmQueryClient, VmRangeQuery,
 };
 
 const PEAK_CACHE_TTL: Duration = Duration::from_secs(5);
@@ -48,6 +49,18 @@ const KEY_TRENDS_BY_SERVER: &str = "trends_by_server_id";
 /// One server's 24h/7d/30d average trend percentages; each is `None` when the
 /// sample is missing or implausible.
 type ServerTrends = (Option<f64>, Option<f64>);
+
+/// Values of the lane labeled with the given platform `type` (`PC` or `PE`), or
+/// `None` when that platform has no series in the queried window.
+fn platform_lane_values<'lanes>(
+    labeled_lanes: &'lanes [(Vec<String>, AlignedLane)],
+    platform_type: &str,
+) -> Option<&'lanes [Option<f64>]> {
+    labeled_lanes
+        .iter()
+        .find(|(key, _)| key.first().is_some_and(|value| value == platform_type))
+        .map(|(_, lane)| lane.values.as_slice())
+}
 
 /// Small in-process TTL cache for the expensive dashboard peak/trend queries.
 ///
@@ -400,50 +413,65 @@ impl Insights {
         to: i64,
     ) -> Result<ServerTimeseriesResponse, InsightsError> {
         parse_chart_epochs(from, to)?;
-        let resolution = PlayersResolution::Chart;
 
-        let (total_lane, java_lane, bedrock_lane) = tokio::join!(
-            fetch_total_lane(self, catalog, from, to, resolution),
-            fetch_total_lane_by_type(self, catalog, "PC", from, to, resolution),
-            fetch_total_lane_by_type(self, catalog, "PE", from, to, resolution),
-        );
+        // One grouped query yields the Java (PC) and Bedrock (PE) lanes; the
+        // total is their per-timestamp sum, so the three lanes stay consistent.
+        let environment = catalog.environment();
+        let query = VmRangeQuery::builder()
+            .promql(total_players_by_type_breakdown_series(environment))
+            .set_from(from)
+            .set_to(to)
+            .chart_step()
+            .build()
+            .map_err(InsightsError::from)?;
 
-        let query = crate::core::build_players_query(
-            resolution,
-            catalog.environment(),
-            from,
-            to,
-            None,
-            None,
-        )?;
+        let labeled_lanes = self
+            .query_client
+            .read()
+            .await
+            .execute_labeled_lanes_by(&query, &["type"])
+            .await
+            .map_err(InsightsError::from)?;
 
+        // A platform with no series in the window is an all-empty lane, not an error.
+        let (timestamps, empty_values) =
+            align_samples_to_window(query.window(), Vec::<(i64, Option<f64>)>::new());
+        let java_values = platform_lane_values(&labeled_lanes, "PC").unwrap_or(&empty_values);
+        let bedrock_values = platform_lane_values(&labeled_lanes, "PE").unwrap_or(&empty_values);
+
+        let total_values: Vec<Option<f64>> = (0..timestamps.len())
+            .map(|index| {
+                match (
+                    java_values.get(index).copied().flatten(),
+                    bedrock_values.get(index).copied().flatten(),
+                ) {
+                    (None, None) => None,
+                    (java, bedrock) => Some(java.unwrap_or(0.0) + bedrock.unwrap_or(0.0)),
+                }
+            })
+            .collect();
+
+        let step_secs = query.window().step_seconds();
         let mut lanes =
             TimeseriesLanes::new(query.window().epoch_from(), query.window().epoch_to());
-
-        if let Ok(lane) = total_lane {
-            lanes.insert_lane(
-                mc_api_types::timeseries_keys::PLAYERS_ONLINE,
-                lane.step_secs,
-                lane.timestamps.clone(),
-                lane.values.clone(),
-            );
-        }
-        if let Ok(lane) = java_lane {
-            lanes.insert_lane(
-                mc_api_types::timeseries_keys::PLAYERS_JAVA,
-                lane.step_secs,
-                lane.timestamps.clone(),
-                lane.values.clone(),
-            );
-        }
-        if let Ok(lane) = bedrock_lane {
-            lanes.insert_lane(
-                mc_api_types::timeseries_keys::PLAYERS_BEDROCK,
-                lane.step_secs,
-                lane.timestamps.clone(),
-                lane.values.clone(),
-            );
-        }
+        lanes.insert_lane(
+            mc_api_types::timeseries_keys::PLAYERS_ONLINE,
+            step_secs,
+            timestamps.clone(),
+            total_values,
+        );
+        lanes.insert_lane(
+            mc_api_types::timeseries_keys::PLAYERS_JAVA,
+            step_secs,
+            timestamps.clone(),
+            java_values.to_vec(),
+        );
+        lanes.insert_lane(
+            mc_api_types::timeseries_keys::PLAYERS_BEDROCK,
+            step_secs,
+            timestamps,
+            bedrock_values.to_vec(),
+        );
 
         Ok(ServerTimeseriesResponse {
             id: "total".to_string(),
@@ -475,8 +503,8 @@ impl Insights {
 
         let mut servers = Vec::with_capacity(labeled_lanes.len());
 
-        for (id_str, lane) in &labeled_lanes {
-            let id = match uuid::Uuid::parse_str(id_str) {
+        for (id_str, lane) in labeled_lanes {
+            let id = match uuid::Uuid::parse_str(&id_str) {
                 Ok(id) => id,
                 Err(_) => continue,
             };
@@ -488,8 +516,8 @@ impl Insights {
             lanes.insert_lane(
                 mc_api_types::timeseries_keys::PLAYERS_ONLINE,
                 lane.step_secs,
-                lane.timestamps.clone(),
-                lane.values.clone(),
+                lane.timestamps,
+                lane.values,
             );
             servers.push(ServersCompareTimeseriesItem {
                 id: meta.id.to_string(),

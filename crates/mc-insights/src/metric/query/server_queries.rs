@@ -98,6 +98,12 @@ pub fn total_players_by_type_series(environment: &str, platform_type: &str) -> S
     total_players_by_type_aggregate(environment, platform_type)
 }
 
+/// One series per platform `type` label, each the total players of that type:
+/// `sum by (type) (max by (id, type) (minecraft_server_player_count{environment="production"}))`
+pub fn total_players_by_type_breakdown_series(environment: &str) -> String {
+    format!(r#"sum by (type) ({})"#, player_count_by_server(environment))
+}
+
 /// `max_over_time(max by (id, type) (...)[24h:])` — one series per tracked server.
 pub fn peak_players_24h_by_server(environment: &str) -> String {
     format!(
@@ -156,6 +162,14 @@ mod tests {
         assert_eq!(
             peak_players_month_query("production"),
             r#"sum(max by (id, type) (minecraft_server_player_count{environment="production"}))"#
+        );
+    }
+
+    #[test]
+    fn total_players_by_type_breakdown_series_matches_grouped_shape() {
+        assert_eq!(
+            total_players_by_type_breakdown_series("production"),
+            r#"sum by (type) (max by (id, type) (minecraft_server_player_count{environment="production"}))"#
         );
     }
 
