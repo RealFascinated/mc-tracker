@@ -3,12 +3,7 @@ import { useCallback } from "react";
 
 import { useTimeseriesDirtyRefresh } from "@/hooks/timeseries/use-timeseries-dirty-refresh";
 import { useDashboardRefreshIntervalMs } from "@/hooks/use-dashboard-refresh";
-
-type VisibleTimeseriesSource<TData> = {
-  queryKey: readonly unknown[];
-  queryFn: (() => Promise<TData>) | undefined;
-  enabled?: boolean;
-};
+import type { VisibleTimeseriesQueryOptions } from "@/lib/api/visible-timeseries-options";
 
 export type VisibleTimeseriesQueryResult<TData> = {
   data: TData | undefined;
@@ -17,7 +12,7 @@ export type VisibleTimeseriesQueryResult<TData> = {
 };
 
 export function useVisibleTimeseriesQuery<TData>(
-  options: VisibleTimeseriesSource<TData>,
+  options: VisibleTimeseriesQueryOptions<TData>,
   isVisible: boolean,
   enabled = true,
 ): VisibleTimeseriesQueryResult<TData> {
@@ -26,6 +21,7 @@ export function useVisibleTimeseriesQuery<TData>(
   const { data, dataUpdatedAt, isPending, isError, refetch } = useQuery({
     queryKey: options.queryKey,
     queryFn: options.queryFn,
+    placeholderData: options.placeholderData,
     enabled:
       isVisible &&
       enabled &&
