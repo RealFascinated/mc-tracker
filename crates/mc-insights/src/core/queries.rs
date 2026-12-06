@@ -1,3 +1,7 @@
+use std::time::Duration;
+
+use mc_common::constants::time::SECONDS_PER_DAY;
+
 use crate::error::InsightsError;
 use crate::metric::{
     avg_over_time, per_server_players_bucket_max_series, per_server_players_series,
@@ -15,48 +19,34 @@ pub fn build_players_query(
     server_id: Option<&str>,
     asn: Option<(&str, &str)>,
 ) -> Result<VmRangeQuery, InsightsError> {
-    let promql = match (server_id, asn) {
-        (Some(id), None) => match resolution {
-            PlayersResolution::Chart => player_count_series(environment, id),
-            PlayersResolution::DailyAverage => {
-                avg_over_time(&player_count_series(environment, id), "1d")
-            }
-            PlayersResolution::WeeklyAverage => {
-                avg_over_time(&player_count_series(environment, id), "7d")
-            }
-        },
-        (None, None) => match resolution {
-            PlayersResolution::Chart => total_players_series(environment),
-            PlayersResolution::DailyAverage => {
-                avg_over_time(&total_players_series(environment), "1d")
-            }
-            PlayersResolution::WeeklyAverage => {
-                avg_over_time(&total_players_series(environment), "7d")
-            }
-        },
-        (None, Some((asn, asn_org))) => match resolution {
-            PlayersResolution::Chart => players_for_asn_series(environment, asn, asn_org),
-            PlayersResolution::DailyAverage => {
-                avg_over_time(&players_for_asn_series(environment, asn, asn_org), "1d")
-            }
-            PlayersResolution::WeeklyAverage => {
-                avg_over_time(&players_for_asn_series(environment, asn, asn_org), "7d")
-            }
-        },
+    let series = match (server_id, asn) {
+        (Some(id), None) => player_count_series(environment, id),
+        (None, None) => total_players_series(environment),
+        (None, Some((asn, asn_org))) => players_for_asn_series(environment, asn, asn_org),
         _ => {
             return Err(InsightsError::InvalidRange(
                 "invalid players query target".into(),
             ));
         }
     };
+    let (promql, step) = match resolution {
+        PlayersResolution::Chart => (series, None),
+        // One point per day: the 1d average is evaluated once per day, not per chart bucket.
+        PlayersResolution::DailyAverage => (
+            avg_over_time(&series, "1d"),
+            Some(Duration::from_secs(SECONDS_PER_DAY as u64)),
+        ),
+    };
 
-    VmRangeQuery::builder()
+    let builder = VmRangeQuery::builder()
         .promql(promql)
         .set_from(from_epoch)
-        .set_to(to_epoch)
-        .chart_step()
-        .build()
-        .map_err(InsightsError::from)
+        .set_to(to_epoch);
+    let builder = match step {
+        Some(step) => builder.step(step),
+        None => builder.chart_step(),
+    };
+    builder.build().map_err(InsightsError::from)
 }
 
 fn build_chart_lanes_query(
@@ -168,28 +158,11 @@ mod tests {
     }
 
     #[test]
-    fn daily_average_overlay_keeps_chart_step_for_short_window() {
+    fn daily_average_query_steps_once_per_day() {
         let from = 1_700_000_000;
         let to = from + 3_600;
-        for resolution in [
-            PlayersResolution::DailyAverage,
-            PlayersResolution::WeeklyAverage,
-        ] {
-            let query =
-                build_players_query(resolution, "production", from, to, Some("abc"), None).unwrap();
-            assert_eq!(
-                query.window().step(),
-                step_for(Duration::from_secs((to - from) as u64), max_points())
-            );
-        }
-    }
-
-    #[test]
-    fn weekly_server_query_uses_avg_over_time() {
-        let from = 1_700_000_000;
-        let to = 1_770_000_000;
         let query = build_players_query(
-            PlayersResolution::WeeklyAverage,
+            PlayersResolution::DailyAverage,
             "production",
             from,
             to,
@@ -197,14 +170,9 @@ mod tests {
             None,
         )
         .unwrap();
-        assert!(query
-            .to_vm_query()
-            .unwrap()
-            .promql()
-            .starts_with("avg_over_time("));
         assert_eq!(
             query.window().step(),
-            step_for(Duration::from_secs((to - from) as u64), max_points())
+            Duration::from_secs(SECONDS_PER_DAY as u64)
         );
     }
 }

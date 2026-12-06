@@ -185,14 +185,6 @@ function average24h(server, timestamp) {
   return total / 24;
 }
 
-function average7d(server, timestamp) {
-  let total = 0;
-  for (let sample = 0; sample < 28; sample += 1) {
-    total += serverValueFloat(server, timestamp + (sample - 13.5) * 6 * 3_600);
-  }
-  return total / 28;
-}
-
 function computeServerPeaks(server) {
   let allTime = 0;
   let allTimeTimestamp = NOW;
@@ -953,6 +945,33 @@ function getServerResponse(res, id) {
   sendJson(res, 200, serverItem(server));
 }
 
+/** Groups a daily lane into one point per Monday-start UTC week, mirroring the backend. */
+function weeklyAverageLane(dailyLane) {
+  const weeks = new Map();
+  dailyLane.timestamps.forEach((timestamp, index) => {
+    const value = dailyLane.values[index];
+    if (value === null) {
+      return;
+    }
+    const day = Math.floor(timestamp / DAY);
+    // The Unix epoch was a Thursday, 3 days after Monday.
+    const weekStart = (day - ((day + 3) % 7)) * DAY;
+    const entry = weeks.get(weekStart) ?? { sum: 0, count: 0 };
+    entry.sum += value;
+    entry.count += 1;
+    weeks.set(weekStart, entry);
+  });
+  const timestamps = [...weeks.keys()].sort((left, right) => left - right);
+  return {
+    step: 7 * DAY,
+    timestamps,
+    values: timestamps.map((timestamp) => {
+      const entry = weeks.get(timestamp);
+      return Math.round(entry.sum / entry.count);
+    }),
+  };
+}
+
 function serverTimeseriesResponse(res, server, window, query) {
   const series = {
     playersOnline: buildLane(window.from, window.to, window.step, (timestamp) =>
@@ -960,15 +979,18 @@ function serverTimeseriesResponse(res, server, window, query) {
     ),
   };
 
-  if (query.get("dailyAvg") === "true") {
-    series.playersDailyAvg = buildLane(window.from, window.to, window.step, (timestamp) =>
+  const wantsDaily = query.get("dailyAvg") === "true";
+  const wantsWeekly = query.get("weeklyAvg") === "true";
+  if (wantsDaily || wantsWeekly) {
+    const dailyLane = buildLane(window.from, window.to, DAY, (timestamp) =>
       Math.round(average24h(server, timestamp)),
     );
-  }
-  if (query.get("weeklyAvg") === "true") {
-    series.playersWeeklyAvg = buildLane(window.from, window.to, window.step, (timestamp) =>
-      Math.round(average7d(server, timestamp)),
-    );
+    if (wantsDaily) {
+      series.playersDailyAvg = dailyLane;
+    }
+    if (wantsWeekly) {
+      series.playersWeeklyAvg = weeklyAverageLane(dailyLane);
+    }
   }
 
   sendJson(res, 200, {

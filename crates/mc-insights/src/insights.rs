@@ -20,7 +20,7 @@ use crate::catalog::{AsnPeakKey, ServerCatalog};
 use crate::core::{
     build_per_asn_players_query, build_per_server_players_query, compare_servers_chart,
     current_month_start, fetch_asn_lane, fetch_server_lane, lane_to_timeseries_lanes,
-    parse_chart_epochs, PlayersResolution,
+    parse_chart_epochs, weekly_average_lane, PlayersResolution,
 };
 use crate::error::InsightsError;
 use crate::metric::query::align_samples_to_window;
@@ -336,67 +336,33 @@ impl Insights {
         )?;
         let mut lanes = lane_to_timeseries_lanes(&lane, query.window());
 
-        let (daily_lane, weekly_lane) = tokio::join!(
-            async {
-                if daily_avg {
-                    Some(
-                        fetch_server_lane(
-                            self,
-                            catalog,
-                            id,
-                            from,
-                            to,
-                            PlayersResolution::DailyAverage,
-                        )
-                        .await,
-                    )
-                } else {
-                    None
+        if daily_avg || weekly_avg {
+            match fetch_server_lane(self, catalog, id, from, to, PlayersResolution::DailyAverage)
+                .await
+            {
+                Ok(daily_lane) => {
+                    if weekly_avg {
+                        let weekly_lane = weekly_average_lane(&daily_lane);
+                        lanes.insert_lane(
+                            mc_api_types::timeseries_keys::PLAYERS_WEEKLY_AVG,
+                            weekly_lane.step_secs,
+                            weekly_lane.timestamps,
+                            weekly_lane.values,
+                        );
+                    }
+                    if daily_avg {
+                        lanes.insert_lane(
+                            mc_api_types::timeseries_keys::PLAYERS_DAILY_AVG,
+                            daily_lane.step_secs,
+                            daily_lane.timestamps,
+                            daily_lane.values,
+                        );
+                    }
                 }
-            },
-            async {
-                if weekly_avg {
-                    Some(
-                        fetch_server_lane(
-                            self,
-                            catalog,
-                            id,
-                            from,
-                            to,
-                            PlayersResolution::WeeklyAverage,
-                        )
-                        .await,
-                    )
-                } else {
-                    None
+                Err(error) => {
+                    warn!(%id, %error, "failed to fetch average players lanes");
                 }
             }
-        );
-
-        match daily_lane {
-            Some(Ok(avg_lane)) => lanes.insert_lane(
-                mc_api_types::timeseries_keys::PLAYERS_DAILY_AVG,
-                avg_lane.step_secs,
-                avg_lane.timestamps,
-                avg_lane.values,
-            ),
-            Some(Err(error)) => {
-                warn!(%id, %error, "failed to fetch daily average players lane");
-            }
-            None => {}
-        }
-
-        match weekly_lane {
-            Some(Ok(avg_lane)) => lanes.insert_lane(
-                mc_api_types::timeseries_keys::PLAYERS_WEEKLY_AVG,
-                avg_lane.step_secs,
-                avg_lane.timestamps,
-                avg_lane.values,
-            ),
-            Some(Err(error)) => {
-                warn!(%id, %error, "failed to fetch weekly average players lane");
-            }
-            None => {}
         }
 
         Ok(ServerTimeseriesResponse {
